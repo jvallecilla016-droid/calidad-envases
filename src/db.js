@@ -481,7 +481,24 @@ const MIGRATIONS = [
     await addColumn(db, 'lots', 'lid_color', 'TEXT');
     await addColumn(db, 'lots', 'lid_material', 'TEXT');
   },
+  // 13. Paola no podía entrar con «paola» (2026-11-30): Camilo pidió otro usuario para ella, con otra contraseña.
+  // Al entrar, la app le pide poner una propia.
+  async (db) => {
+    if (await db.prepare("SELECT 1 FROM users WHERE username = 'paola2'").get()) return;
+    await db.prepare("INSERT INTO users (username, full_name, role, password_hash, must_change) VALUES ('paola2', 'Paola', 'analista', ?, 1)")
+      .run(bcrypt.hashSync('Mulplast2026*', 10));
+  },
+  // 14. Inspección visual con los defectos del formato de calidad de planta (pedido de Camilo, 2026-11-30).
+  // Cada resultado guarda la lista con la que se registró, para que los lotes anteriores se sigan leyendo bien.
+  async (db) => {
+    await addColumn(db, 'test_results', 'items', 'TEXT');
+    await db.exec('UPDATE test_results SET items = (SELECT t.items FROM test_types t WHERE t.id = test_results.test_type_id) WHERE items IS NULL');
+    await db.prepare("UPDATE test_types SET items = ?, checks = ?, min_ok = ? WHERE code = 'VISUAL'")
+      .run(VISUAL_DEFECTS.join(','), VISUAL_DEFECTS.length, VISUAL_DEFECTS.length);
+  },
 ];
+
+const VISUAL_DEFECTS = ['Burbujas', 'Contaminación', 'Color no conforme', 'Faltos', 'Grietas orificios y rotos', 'Olas', 'Puntos negros', 'Quemados', 'Rayas o mancha', 'Transparencias', 'Otros'];
 
 const ENSAMBLE_ITEMS = ['No cierra completa', 'Queda floja o con juego', 'Seguro no engancha', 'Se deforma o agrieta al tapar'];
 
@@ -503,7 +520,7 @@ const TEAM_USERS = [
 
 // Lista de defectos para una prueba de inspección: texto separado por comas o saltos de línea.
 function parseItems(v) {
-  return String(v || '').split(/[,\n]/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 10);
+  return String(v || '').split(/[,\n]/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 15);
 }
 
 async function migrate(db) {

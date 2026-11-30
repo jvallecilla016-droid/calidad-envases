@@ -173,6 +173,24 @@ function certificatePdf(snap, stream, photos = []) {
           // Después de la primera caída que falla, las siguientes quedan como falladas (X).
           g.forEach((v, i) => checkbox(doc, L + first + i * mid + mid / 2 - 5, rowTop + 1.5, i < si));
         });
+      } else if (names && n > 6) {
+        // Muchos defectos (ej.: inspección visual): un defecto por fila y una columna por envase.
+        const dw = 170;
+        const uw = (W - dw) / groups.length;
+        const cols = [['Defecto', dw, 'left'], ...groups.map((_, ui) => [`Envase ${ui + 1}`, uw])];
+        y = tableHeader(doc, cols, L, y);
+        names.forEach((nm, i) => {
+          y = tableRow(doc, cols, [nm, ...groups.map((g) => (g[i] === '1' ? 'No tiene' : 'Sí tiene'))], L, y);
+        });
+        const oks = groups.map((g) => g.every((v) => v === '1'));
+        y = tableRow(doc, cols, ['Resultado', ...oks.map((ok) => (ok ? 'APROBADO' : 'NO APROBADO'))], L, y);
+        // Colorea el resultado de cada envase.
+        oks.forEach((ok, ui) => {
+          const x = L + dw + ui * uw;
+          doc.rect(x + 0.5, y - 12.5, uw - 1, 12).fill('#fff');
+          doc.fillColor(ok ? '#1d7a35' : '#b3261e').font('Helvetica-Bold').fontSize(7.5).text(ok ? 'APROBADO' : 'NO APROBADO', x + 3, y - 10, { width: uw - 6, align: 'center' });
+        });
+        doc.fillColor('#000');
       } else {
         const mid = n ? (W - first - last) / n : 0;
         const cols = [['Envase', first], ...[...Array(n)].map((_, i) => [names[i] || `Defecto ${i + 1}`, mid]), ['Resultado', n ? last : W - first]];
@@ -367,21 +385,31 @@ function photoGrid(doc, photos, L, y, W) {
   const gap = 12;
   const pw = (W - gap) / 2;
   const ph = 190;
-  photos.forEach((p, i) => {
-    const col = i % 2;
-    if (col === 0 && y + ph + 40 > doc.page.height - 45) { doc.addPage(); y = 40; }
-    const x = L + col * (pw + gap);
-    doc.rect(x, y, pw, ph).stroke('#c8ced4');
-    try {
-      doc.image(Buffer.from(p.data, 'base64'), x + 4, y + 4, { fit: [pw - 8, ph - 8], align: 'center', valign: 'center' });
-    } catch (e) {
-      doc.font('Helvetica-Oblique').fontSize(8).text('Imagen no disponible', x, y + ph / 2, { width: pw, align: 'center' });
-    }
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#000').text(`Foto ${i + 1}${p.caption ? ': ' + p.caption : ''}`, x, y + ph + 3, { width: pw });
-    doc.font('Helvetica').fontSize(7.5).fillColor('#444').text(`${p.taken_by_name || '—'} · ${p.created_at}`, x, doc.y + 1, { width: pw });
-    doc.fillColor('#000');
-    if (col === 1 || i === photos.length - 1) y += ph + 38;
-  });
+  // La observación de cada foto puede ser larga: la fila crece según el texto más largo de las dos fotos.
+  const capH = (p, i) => {
+    doc.font('Helvetica-Bold').fontSize(8);
+    const h1 = doc.heightOfString(`Foto ${i + 1}${p.caption ? ': ' + p.caption : ''}`, { width: pw });
+    doc.font('Helvetica').fontSize(7.5);
+    return h1 + 1 + doc.heightOfString(`${p.taken_by_name || '—'} · ${p.created_at}`, { width: pw });
+  };
+  for (let i = 0; i < photos.length; i += 2) {
+    const pair = photos.slice(i, i + 2);
+    const rowH = ph + 3 + Math.max(...pair.map((p, k) => capH(p, i + k))) + 12;
+    if (y + rowH > doc.page.height - 45) { doc.addPage(); y = 40; }
+    pair.forEach((p, k) => {
+      const x = L + k * (pw + gap);
+      doc.rect(x, y, pw, ph).stroke('#c8ced4');
+      try {
+        doc.image(Buffer.from(p.data, 'base64'), x + 4, y + 4, { fit: [pw - 8, ph - 8], align: 'center', valign: 'center' });
+      } catch (e) {
+        doc.font('Helvetica-Oblique').fontSize(8).text('Imagen no disponible', x, y + ph / 2, { width: pw, align: 'center' });
+      }
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000').text(`Foto ${i + k + 1}${p.caption ? ': ' + p.caption : ''}`, x, y + ph + 3, { width: pw });
+      doc.font('Helvetica').fontSize(7.5).fillColor('#444').text(`${p.taken_by_name || '—'} · ${p.created_at}`, x, doc.y + 1, { width: pw });
+      doc.fillColor('#000');
+    });
+    y += rowH;
+  }
   return y;
 }
 
