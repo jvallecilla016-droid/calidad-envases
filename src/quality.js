@@ -89,7 +89,7 @@ async function evaluateLot(db, lotId) {
 
   const testTypes = await db.prepare('SELECT * FROM test_types WHERE active = 1 ORDER BY id').all();
   const results = await db.prepare(`
-    SELECT r.*, t.name AS test_name, t.code AS test_code, t.checks AS test_checks, t.min_ok AS test_min_ok, t.items AS test_items, t.max_fail AS test_max_fail, u.full_name AS performed_by_name
+    SELECT r.*, t.name AS test_name, t.code AS test_code, t.checks AS test_checks, t.min_ok AS test_min_ok, COALESCE(r.items, t.items) AS test_items, t.max_fail AS test_max_fail, u.full_name AS performed_by_name
     FROM test_results r JOIN test_types t ON t.id = r.test_type_id
     LEFT JOIN users u ON u.id = r.performed_by WHERE r.lot_id = ?`).all(lotId);
   const resultByType = new Map(results.map((r) => [r.test_type_id, r]));
