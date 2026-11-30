@@ -207,6 +207,7 @@ test('usuarios del equipo deben cambiar la contraseña inicial', async (t) => {
     ['jcvallecilla', 'Juan Camilo Vallecilla', 'analista'],
     ['paola', 'Paola', 'analista'],
     ['ncastellanos', 'Nicolás Castellanos', 'inspector'],
+    ['paola2', 'Paola', 'analista'],
   ]);
 
   const c = client(base);
@@ -346,18 +347,10 @@ test('pesos de 5 galones y un envase no conforme en impacto queda anotado', asyn
   assert.strictEqual(imp.max_fail, 1);
 });
 
-test('Paola vuelve a la contraseña inicial y queda activa', async () => {
+test('Paola tiene un usuario nuevo: paola2', async () => {
   const bcrypt = require('bcryptjs');
-  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-  const { open } = require('../src/db');
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cal-')), 'p.db');
-  let db = await open(file);
-  await db.exec("UPDATE users SET active = 0, password_hash = 'x', must_change = 0 WHERE username = 'paola'");
-  await db.exec("UPDATE meta SET value = '12' WHERE key = 'version'");
-  await db.close();
-  db = await open(file);
-  const u = await db.prepare("SELECT * FROM users WHERE username = 'paola'").get();
-  assert.ok(bcrypt.compareSync(DEFAULT_PASSWORD, u.password_hash));
-  assert.deepStrictEqual([u.active, u.must_change], [1, 1]);
-  await db.close();
+  const db = await testDb();
+  const u = await db.prepare("SELECT * FROM users WHERE username = 'paola2'").get();
+  assert.ok(bcrypt.compareSync('Mulplast2026*', u.password_hash));
+  assert.deepStrictEqual([u.full_name, u.role, u.active, u.must_change], ['Paola', 'analista', 1, 1]);
 });

@@ -481,15 +481,12 @@ const MIGRATIONS = [
     await addColumn(db, 'lots', 'lid_color', 'TEXT');
     await addColumn(db, 'lots', 'lid_material', 'TEXT');
   },
-  // 13. Paola no podía entrar (pedido de Camilo, 2026-11-30): se crea si no existe, se activa y vuelve a la contraseña inicial.
+  // 13. Paola no podía entrar con «paola» (2026-11-30): Camilo pidió otro usuario para ella, con otra contraseña.
   // Al entrar, la app le pide poner una propia.
   async (db) => {
-    const hash = bcrypt.hashSync(DEFAULT_PASSWORD, 10);
-    if (await db.prepare("SELECT 1 FROM users WHERE username = 'paola'").get()) {
-      await db.prepare("UPDATE users SET password_hash = ?, must_change = 1, active = 1 WHERE username = 'paola'").run(hash);
-    } else {
-      await db.prepare("INSERT INTO users (username, full_name, role, password_hash, must_change) VALUES ('paola', 'Paola', 'analista', ?, 1)").run(hash);
-    }
+    if (await db.prepare("SELECT 1 FROM users WHERE username = 'paola2'").get()) return;
+    await db.prepare("INSERT INTO users (username, full_name, role, password_hash, must_change) VALUES ('paola2', 'Paola', 'analista', ?, 1)")
+      .run(bcrypt.hashSync('Mulplast2026*', 10));
   },
 ];
 
