@@ -398,7 +398,7 @@ function createApp(db) {
     if (!m) { flash(req, 'error', 'Toma o elige una foto antes de guardar'); return res.redirect(back); }
     if (m[2].length > 6 * 1024 * 1024) { flash(req, 'error', 'La foto es muy pesada'); return res.redirect(back); }
     await db.prepare('INSERT INTO lot_photos (lot_id, mime, data, caption, taken_by) VALUES (?,?,?,?,?)')
-      .run(lot.id, m[1], m[2], String(req.body.caption || '').trim().slice(0, 200) || null, req.session.user.id);
+      .run(lot.id, m[1], m[2], String(req.body.caption || '').trim().slice(0, 1500) || null, req.session.user.id);
     await audit(req, 'agregar_foto', lot.lot_number);
     flash(req, 'ok', 'Foto de evidencia guardada');
     res.redirect(back);
