@@ -112,14 +112,21 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Envase 5'));
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Impacto 4'));
 
-  // Inspección visual: rotos, manchados, producto incompleto; un solo defecto la reprueba
+  // Inspección visual: defectos del formato de calidad de planta; un solo defecto la reprueba
   const visual = types.find((t) => t.code === 'VISUAL');
-  assert.deepStrictEqual([visual.items, visual.checks, visual.min_ok], ['Rotos,Manchas,Producto incompleto', 3, 3]);
-  assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Producto incompleto'));
-  await insp.post(`/lotes/${lotId}/pruebas`, { test_type_id: visual.id, chk_1_1: 'si', chk_1_2: 'no', chk_1_3: 'si' });
+  const DEF = 'Burbujas,Contaminación,Color no conforme,Faltos,Grietas orificios y rotos,Olas,Puntos negros,Quemados,Rayas o mancha,Transparencias,Otros';
+  assert.deepStrictEqual([visual.items, visual.checks, visual.min_ok], [DEF, 11, 11]);
+  assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Puntos negros'));
+  const chk = Object.fromEntries([...Array(11)].map((_, i) => [`chk_1_${i + 1}`, i === 6 ? 'no' : 'si']));
+  await insp.post(`/lotes/${lotId}/pruebas`, { test_type_id: visual.id, ...chk });
   tr = await db.prepare('SELECT * FROM test_results WHERE lot_id = ? AND test_type_id = ?').get(lotId, visual.id);
-  assert.deepStrictEqual([tr.result, tr.detail], ['no_pasa', '1,0,1']);
-  assert.ok((await db.prepare("SELECT detail FROM audit_log WHERE action = 'registrar_prueba' ORDER BY id DESC").get()).detail.includes('defectos: Manchas'));
+  assert.deepStrictEqual([tr.result, tr.detail, tr.items], ['no_pasa', '1,1,1,1,1,1,0,1,1,1,1', DEF]);
+  assert.ok((await db.prepare("SELECT detail FROM audit_log WHERE action = 'registrar_prueba' ORDER BY id DESC").get()).detail.includes('defectos: Puntos negros'));
+
+  // Un resultado guardado con la lista anterior se sigue leyendo con esa lista
+  await db.prepare('UPDATE test_results SET items = ?, detail = ? WHERE id = ?').run('Rotos,Manchas,Producto incompleto', '1,0,1', tr.id);
+  const old = (await evaluateLot(db, lotId)).tests.find((t) => t.code === 'VISUAL' || (t.type && t.type.code === 'VISUAL'));
+  assert.strictEqual((old.result || old).test_items, 'Rotos,Manchas,Producto incompleto');
 
   for (const ty of types) await insp.post(`/lotes/${lotId}/pruebas`, { test_type_id: ty.id, observations: 'OK', ...aprobada(ty) });
 

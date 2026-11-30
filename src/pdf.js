@@ -173,6 +173,24 @@ function certificatePdf(snap, stream, photos = []) {
           // Después de la primera caída que falla, las siguientes quedan como falladas (X).
           g.forEach((v, i) => checkbox(doc, L + first + i * mid + mid / 2 - 5, rowTop + 1.5, i < si));
         });
+      } else if (names && n > 6) {
+        // Muchos defectos (ej.: inspección visual): un defecto por fila y una columna por envase.
+        const dw = 170;
+        const uw = (W - dw) / groups.length;
+        const cols = [['Defecto', dw, 'left'], ...groups.map((_, ui) => [`Envase ${ui + 1}`, uw])];
+        y = tableHeader(doc, cols, L, y);
+        names.forEach((nm, i) => {
+          y = tableRow(doc, cols, [nm, ...groups.map((g) => (g[i] === '1' ? 'No tiene' : 'Sí tiene'))], L, y);
+        });
+        const oks = groups.map((g) => g.every((v) => v === '1'));
+        y = tableRow(doc, cols, ['Resultado', ...oks.map((ok) => (ok ? 'APROBADO' : 'NO APROBADO'))], L, y);
+        // Colorea el resultado de cada envase.
+        oks.forEach((ok, ui) => {
+          const x = L + dw + ui * uw;
+          doc.rect(x + 0.5, y - 12.5, uw - 1, 12).fill('#fff');
+          doc.fillColor(ok ? '#1d7a35' : '#b3261e').font('Helvetica-Bold').fontSize(7.5).text(ok ? 'APROBADO' : 'NO APROBADO', x + 3, y - 10, { width: uw - 6, align: 'center' });
+        });
+        doc.fillColor('#000');
       } else {
         const mid = n ? (W - first - last) / n : 0;
         const cols = [['Envase', first], ...[...Array(n)].map((_, i) => [names[i] || `Defecto ${i + 1}`, mid]), ['Resultado', n ? last : W - first]];

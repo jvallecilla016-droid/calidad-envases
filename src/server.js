@@ -316,10 +316,10 @@ function createApp(db) {
     } else if (type.checks > 0) {
       note = ` (${score} de ${type.checks} caídas resistidas)`;
     }
-    await db.prepare(`INSERT INTO test_results (lot_id, test_type_id, result, observations, performed_by, detail, score) VALUES (?,?,?,?,?,?,?)
+    await db.prepare(`INSERT INTO test_results (lot_id, test_type_id, result, observations, performed_by, detail, score, items) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT (lot_id, test_type_id) DO UPDATE SET result = excluded.result, observations = excluded.observations,
-      performed_by = excluded.performed_by, detail = excluded.detail, score = excluded.score, performed_at = NOW()`)
-      .run(req.ev.lot.id, typeId, result, (req.body.observations || '').trim() || null, req.session.user.id, detail, score);
+      performed_by = excluded.performed_by, detail = excluded.detail, score = excluded.score, items = excluded.items, performed_at = NOW()`)
+      .run(req.ev.lot.id, typeId, result, (req.body.observations || '').trim() || null, req.session.user.id, detail, score, type.items || null);
     const extra = note;
     await audit(req, 'registrar_prueba', `${req.ev.lot.lot_number} ${type.code}=${result}${extra}`);
     flash(req, result === 'pasa' ? 'ok' : 'error', `${type.name}: ${result === 'pasa' ? 'APROBADO' : 'NO APROBADO'}${extra}`);
