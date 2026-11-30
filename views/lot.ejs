@@ -216,7 +216,7 @@
   <form method="post" action="/lotes/<%= l.id %>/fotos" class="card narrow" id="photo-form">
     <label>Foto <input type="file" accept="image/*" capture="environment" id="photo-file" required></label>
     <img id="photo-preview" alt="" hidden>
-    <label>Descripción (opcional) <input name="caption" maxlength="200" placeholder="Ej.: envase roto en la base"></label>
+    <label>Observación de la foto (opcional) <textarea name="caption" rows="4" maxlength="1500" placeholder="Ej.: envase 3 roto en la base después de la segunda caída; la grieta mide 2 cm"></textarea></label>
     <input type="hidden" name="photo" id="photo-data">
     <button class="btn primary wide" id="photo-btn">Guardar foto</button>
   </form>

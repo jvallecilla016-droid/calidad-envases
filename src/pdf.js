@@ -367,21 +367,31 @@ function photoGrid(doc, photos, L, y, W) {
   const gap = 12;
   const pw = (W - gap) / 2;
   const ph = 190;
-  photos.forEach((p, i) => {
-    const col = i % 2;
-    if (col === 0 && y + ph + 40 > doc.page.height - 45) { doc.addPage(); y = 40; }
-    const x = L + col * (pw + gap);
-    doc.rect(x, y, pw, ph).stroke('#c8ced4');
-    try {
-      doc.image(Buffer.from(p.data, 'base64'), x + 4, y + 4, { fit: [pw - 8, ph - 8], align: 'center', valign: 'center' });
-    } catch (e) {
-      doc.font('Helvetica-Oblique').fontSize(8).text('Imagen no disponible', x, y + ph / 2, { width: pw, align: 'center' });
-    }
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#000').text(`Foto ${i + 1}${p.caption ? ': ' + p.caption : ''}`, x, y + ph + 3, { width: pw });
-    doc.font('Helvetica').fontSize(7.5).fillColor('#444').text(`${p.taken_by_name || '—'} · ${p.created_at}`, x, doc.y + 1, { width: pw });
-    doc.fillColor('#000');
-    if (col === 1 || i === photos.length - 1) y += ph + 38;
-  });
+  // La observación de cada foto puede ser larga: la fila crece según el texto más largo de las dos fotos.
+  const capH = (p, i) => {
+    doc.font('Helvetica-Bold').fontSize(8);
+    const h1 = doc.heightOfString(`Foto ${i + 1}${p.caption ? ': ' + p.caption : ''}`, { width: pw });
+    doc.font('Helvetica').fontSize(7.5);
+    return h1 + 1 + doc.heightOfString(`${p.taken_by_name || '—'} · ${p.created_at}`, { width: pw });
+  };
+  for (let i = 0; i < photos.length; i += 2) {
+    const pair = photos.slice(i, i + 2);
+    const rowH = ph + 3 + Math.max(...pair.map((p, k) => capH(p, i + k))) + 12;
+    if (y + rowH > doc.page.height - 45) { doc.addPage(); y = 40; }
+    pair.forEach((p, k) => {
+      const x = L + k * (pw + gap);
+      doc.rect(x, y, pw, ph).stroke('#c8ced4');
+      try {
+        doc.image(Buffer.from(p.data, 'base64'), x + 4, y + 4, { fit: [pw - 8, ph - 8], align: 'center', valign: 'center' });
+      } catch (e) {
+        doc.font('Helvetica-Oblique').fontSize(8).text('Imagen no disponible', x, y + ph / 2, { width: pw, align: 'center' });
+      }
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000').text(`Foto ${i + k + 1}${p.caption ? ': ' + p.caption : ''}`, x, y + ph + 3, { width: pw });
+      doc.font('Helvetica').fontSize(7.5).fillColor('#444').text(`${p.taken_by_name || '—'} · ${p.created_at}`, x, doc.y + 1, { width: pw });
+      doc.fillColor('#000');
+    });
+    y += rowH;
+  }
   return y;
 }
 
