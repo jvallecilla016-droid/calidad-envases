@@ -129,7 +129,7 @@ function createApp(db) {
       FROM lots l JOIN products p ON p.id = l.product_id LEFT JOIN certificates c ON c.lot_id = l.id WHERE 1=1`;
     const args = [];
     if (status) { sql += ' AND l.status = ?'; args.push(status); }
-    if (q) { sql += ' AND (l.lot_number LIKE ? OR p.name LIKE ? OR c.number LIKE ?)'; args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    if (q) { sql += ' AND (l.lot_number LIKE ? OR l.production_order LIKE ? OR p.name LIKE ? OR c.number LIKE ?)'; args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
     sql += ' ORDER BY l.id DESC LIMIT 200';
     const lots = await db.prepare(sql).all(...args);
     const counts = Object.fromEntries((await db.prepare('SELECT status, COUNT(*) AS n FROM lots GROUP BY status').all()).map((r) => [r.status, r.n]));
@@ -143,6 +143,7 @@ function createApp(db) {
   const getList = async (key) => parseList((await db.prepare('SELECT value FROM meta WHERE key = ?').get(key) || {}).value);
   const lotLists = async () => ({ materials: await getList('materials') });
   const cleanColor = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const cleanOrder = (v) => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 40) || null;
   app.get('/lotes/nuevo', auth, async (req, res) => {
     const products = await db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY code').all();
     res.render('lot_new', { title: 'Nuevo lote', products, form: {}, error: null, ...(await lotLists()) });
@@ -160,8 +161,8 @@ function createApp(db) {
     if (!error && (!cleanColor(f.color) || !cleanColor(f.lid_color))) error = 'Escribe el color del cuñete o galón y el de la tapa';
     if (!error && (!lists.materials.includes(f.material) || !lists.materials.includes(f.lid_material))) error = 'Selecciona el material del cuñete o galón y el de la tapa';
     if (error) return res.status(400).render('lot_new', { title: 'Nuevo lote', products, form: f, error, ...lists });
-    const r = await db.prepare(`INSERT INTO lots (lot_number, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
+    const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
       f.quantity ? Number(f.quantity) : null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
     await audit(req, 'crear_lote', lotNumber);
     flash(req, 'ok', `Lote ${lotNumber} creado. Registra las muestras y las pruebas.`);
@@ -194,10 +195,10 @@ function createApp(db) {
       flash(req, 'error', 'Escribe los colores y selecciona los materiales del cuñete o galón y de la tapa');
     } else {
       const b = req.body;
-      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ? WHERE id = ?')
-        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, lot.id);
+      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ? WHERE id = ?')
+        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), lot.id);
       await audit(req, 'cambiar_color_material', `${lot.lot_number}: cuñete ${cleanColor(b.color)}, ${b.material}; tapa ${cleanColor(b.lid_color)}, ${b.lid_material}`);
-      flash(req, 'ok', 'Color y material guardados');
+      flash(req, 'ok', 'Datos del lote guardados');
     }
     res.redirect(`/lotes/${lot.id}`);
   });

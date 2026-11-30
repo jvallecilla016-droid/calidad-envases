@@ -496,6 +496,10 @@ const MIGRATIONS = [
     await db.prepare("UPDATE test_types SET items = ?, checks = ?, min_ok = ? WHERE code = 'VISUAL'")
       .run(VISUAL_DEFECTS.join(','), VISUAL_DEFECTS.length, VISUAL_DEFECTS.length);
   },
+  // 15. Orden de producción del lote (pedido de Camilo, 2026-11-30). Opcional; los lotes anteriores quedan sin orden.
+  async (db) => {
+    await addColumn(db, 'lots', 'production_order', 'TEXT');
+  },
 ];
 
 const VISUAL_DEFECTS = ['Burbujas', 'Contaminación', 'Color no conforme', 'Faltos', 'Grietas orificios y rotos', 'Olas', 'Puntos negros', 'Quemados', 'Rayas o mancha', 'Transparencias', 'Otros'];

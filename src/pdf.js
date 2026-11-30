@@ -35,6 +35,7 @@ function certificatePdf(snap, stream, photos = []) {
   let y = 115;
   const info = [
     ['Lote de producción', lot.lot_number],
+    ['Orden de producción', lot.production_order || '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],
@@ -97,11 +98,13 @@ function certificatePdf(snap, stream, photos = []) {
   y += 8;
 
   // Dictamen
-  doc.rect(L, y, W, 34).fill('#e8f3ea');
+  const verdict = `El lote cumple con todas las especificaciones dimensionales, de peso y con las pruebas de liberación definidas${snap.tests.some((t) => t.result === 'pasa' && failedUnits(t).length) ? ', con la anotación indicada arriba' : ''}.`;
+  doc.font('Helvetica').fontSize(8.5);
+  const boxH = 27 + doc.heightOfString(verdict, { width: W - 20 });
+  doc.rect(L, y, W, boxH).fill('#e8f3ea');
   doc.fillColor('#1d7a35').font('Helvetica-Bold').fontSize(12).text('DICTAMEN: LOTE LIBERADO', L + 10, y + 6);
-  doc.font('Helvetica').fontSize(8.5).fillColor('#222')
-    .text(`El lote cumple con todas las especificaciones dimensionales, de peso y con las pruebas de liberación definidas${snap.tests.some((t) => t.result === 'pasa' && failedUnits(t).length) ? ', con la anotación indicada arriba' : ''}.`, L + 10, y + 21, { width: W - 20 });
-  y += 44;
+  doc.font('Helvetica').fontSize(8.5).fillColor('#222').text(verdict, L + 10, y + 21, { width: W - 20 });
+  y += boxH + 10;
   if (lot.decision_notes) {
     doc.font('Helvetica-Bold').fontSize(8.5).text('Observaciones de liberación: ', L, y, { continued: true }).font('Helvetica').text(lot.decision_notes, { width: W });
     y = doc.y + 8;
@@ -250,6 +253,7 @@ function lotReportPdf(ev, photos, stream) {
 
   let y = 115;
   const info = [
+    ['Orden de producción', lot.production_order || '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],
