@@ -10,8 +10,9 @@
     <p class="muted">Color: <strong><%= l.color || 'sin definir' %></strong> · Material: <strong><%= l.material || 'sin definir' %></strong></p>
     <% } %>
     <% if (l.status === 'en_proceso' || l.status === 'en_revision') { %>
-    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar color o material' : 'Definir color y material' %></summary>
+    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar orden, color o material' : 'Definir orden, color y material' %></summary>
       <form method="post" action="/lotes/<%= l.id %>/datos" class="card narrow">
+        <label>Orden de producción <input name="production_order" value="<%= l.production_order || '' %>" maxlength="40" placeholder="Ej.: OP-1234"></label>
         <%- include('partials/piezas', { d: l }) %>
         <button class="btn small">Guardar</button>
       </form>
@@ -28,6 +29,7 @@
   <div class="card">
     <h3>Datos del lote</h3>
     <dl>
+      <dt>Orden de producción</dt><dd><%= l.production_order || '—' %></dd>
       <dt>Fecha producción</dt><dd><%= l.production_date %></dd>
       <dt>Turno / máquina</dt><dd><%= [l.shift, l.machine].filter(Boolean).join(' / ') || '—' %></dd>
       <dt>Cantidad</dt><dd><%= l.quantity || '—' %></dd>

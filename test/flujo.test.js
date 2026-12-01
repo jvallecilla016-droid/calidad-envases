@@ -38,11 +38,15 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   assert.strictEqual(specs.length, 6);
 
   // El inspector crea el lote con el número que digita la planta
-  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
+  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', production_order: ' op-7781 ', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
   assert.strictEqual(r.status, 302);
   const lotId = Number(r.headers.get('location').split('/').pop());
   r = await insp.post('/lotes', { lot_number: 'l-2611-045', product_id: prod.id, production_date: '2026-11-23', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
   assert.strictEqual(r.status, 400, 'no permite lote repetido');
+  // Orden de producción: opcional, se guarda en mayúscula y se ve en el lote y en la búsqueda
+  assert.strictEqual((await db.prepare('SELECT production_order FROM lots WHERE id = ?').get(lotId)).production_order, 'OP-7781');
+  assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('OP-7781'));
+  assert.ok((await (await insp.get('/?q=7781')).text()).includes('L-2611-045'));
 
   const form = (override = {}) => {
     const f = {};
