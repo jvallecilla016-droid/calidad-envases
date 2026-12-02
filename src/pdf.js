@@ -200,7 +200,7 @@ function certificatePdf(snap, stream, photos = []) {
         y = tableHeader(doc, cols, L, y);
         groups.forEach((g, ui) => {
           const ok = n ? g.every((v) => v === '1') : g[0] === '1';
-          const cells = n ? g.map((v) => (v === '1' ? 'No tiene' : 'Sí tiene')) : [];
+          const cells = n ? g.map((v) => (v === '1' ? 'No' : 'Sí')) : [];
           y = tableRow(doc, cols, [String(ui + 1), ...cells, ok ? 'APROBADO' : 'NO APROBADO'], L, y, { last: ok ? '#1d7a35' : '#b3261e' });
         });
       }

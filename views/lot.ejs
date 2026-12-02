@@ -125,7 +125,7 @@
           <% if (t.type.active) { %>
           <form method="post" action="/lotes/<%= l.id %>/pruebas" class="test-form">
             <input type="hidden" name="test_type_id" value="<%= t.type.id %>">
-            <% const units = t.type.units || 1; const prevG = r && r.detail ? r.detail.split(';') : []; const names = t.type.items ? t.type.items.split(',') : null; %>
+            <% const units = t.type.units || 1; const prevG = r && r.detail ? r.detail.split(';') : []; const names = t.type.items ? t.type.items.split(',') : null; const yesNo = t.type.code === 'ENSAMBLE'; %>
             <% if (t.type.checks > 0) { %>
             <% for (let u = 1; u <= units; u++) { const prev = prevG[u - 1] ? prevG[u - 1].split(',') : []; %>
             <fieldset class="checklist" data-min="<%= t.type.min_ok || t.type.checks %>" data-kind="<%= names ? 'defectos' : 'impactos' %>">
@@ -134,8 +134,8 @@
               <div class="chk-row">
                 <span class="chk-n"><%= label %></span>
                 <div class="seg2" role="radiogroup" aria-label="<%= units > 1 ? `Envase ${u}, ` : '' %><%= label %>">
-                  <label class="opt ok"><input type="radio" name="chk_<%= u %>_<%= i %>" value="si" required <%= prev[i - 1] === '1' ? 'checked' : '' %>><span><%= names ? '✓ No tiene' : '✓ Resistió' %></span></label>
-                  <label class="opt bad"><input type="radio" name="chk_<%= u %>_<%= i %>" value="no" <%= prev[i - 1] === '0' ? 'checked' : '' %>><span><%= names ? '✗ Sí tiene' : '✗ Falló' %></span></label>
+                  <label class="opt ok"><input type="radio" name="chk_<%= u %>_<%= i %>" value="si" required <%= prev[i - 1] === '1' ? 'checked' : '' %>><span><%= yesNo ? 'No' : names ? '✓ No tiene' : '✓ Resistió' %></span></label>
+                  <label class="opt bad"><input type="radio" name="chk_<%= u %>_<%= i %>" value="no" <%= prev[i - 1] === '0' ? 'checked' : '' %>><span><%= yesNo ? 'Sí' : names ? '✗ Sí tiene' : '✗ Falló' %></span></label>
                 </div>
               </div>
               <% } %>

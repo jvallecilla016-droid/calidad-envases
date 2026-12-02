@@ -118,13 +118,13 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
 
   // Inspección visual: defectos del formato de calidad de planta; un solo defecto la reprueba
   const visual = types.find((t) => t.code === 'VISUAL');
-  const DEF = 'Burbujas,Contaminación,Color no conforme,Faltos,Grietas orificios y rotos,Olas,Puntos negros,Quemados,Rayas o mancha,Transparencias,Otros';
-  assert.deepStrictEqual([visual.items, visual.checks, visual.min_ok], [DEF, 11, 11]);
+  const DEF = 'Burbujas,Contaminación,Color no conforme,Faltos,Grietas orificios y rotos,Olas,Puntos negros,Quemados,Rayas o mancha,Transparencias';
+  assert.deepStrictEqual([visual.items, visual.checks, visual.min_ok], [DEF, 10, 10]);
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Puntos negros'));
-  const chk = Object.fromEntries([...Array(11)].map((_, i) => [`chk_1_${i + 1}`, i === 6 ? 'no' : 'si']));
+  const chk = Object.fromEntries([...Array(10)].map((_, i) => [`chk_1_${i + 1}`, i === 6 ? 'no' : 'si']));
   await insp.post(`/lotes/${lotId}/pruebas`, { test_type_id: visual.id, ...chk });
   tr = await db.prepare('SELECT * FROM test_results WHERE lot_id = ? AND test_type_id = ?').get(lotId, visual.id);
-  assert.deepStrictEqual([tr.result, tr.detail, tr.items], ['no_pasa', '1,1,1,1,1,1,0,1,1,1,1', DEF]);
+  assert.deepStrictEqual([tr.result, tr.detail, tr.items], ['no_pasa', '1,1,1,1,1,1,0,1,1,1', DEF]);
   assert.ok((await db.prepare("SELECT detail FROM audit_log WHERE action = 'registrar_prueba' ORDER BY id DESC").get()).detail.includes('defectos: Puntos negros'));
 
   // Un resultado guardado con la lista anterior se sigue leyendo con esa lista
