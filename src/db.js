@@ -500,9 +500,15 @@ const MIGRATIONS = [
   async (db) => {
     await addColumn(db, 'lots', 'production_order', 'TEXT');
   },
+  // 16. Inspección visual sin «Otros» (pedido de Camilo, 2026-12-02). Los resultados ya guardados conservan su lista.
+  async (db) => {
+    await db.prepare("UPDATE test_types SET items = ?, checks = ?, min_ok = ? WHERE code = 'VISUAL'")
+      .run(VISUAL_DEFECTS_V2.join(','), VISUAL_DEFECTS_V2.length, VISUAL_DEFECTS_V2.length);
+  },
 ];
 
 const VISUAL_DEFECTS = ['Burbujas', 'Contaminación', 'Color no conforme', 'Faltos', 'Grietas orificios y rotos', 'Olas', 'Puntos negros', 'Quemados', 'Rayas o mancha', 'Transparencias', 'Otros'];
+const VISUAL_DEFECTS_V2 = VISUAL_DEFECTS.filter((d) => d !== 'Otros');
 
 const ENSAMBLE_ITEMS = ['No cierra completa', 'Queda floja o con juego', 'Seguro no engancha', 'Se deforma o agrieta al tapar'];
 
