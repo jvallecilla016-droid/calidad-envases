@@ -6,6 +6,11 @@ function specPoints(spec) {
   return spec.points ? spec.points.split(',').map((p) => p.trim()).filter(Boolean) : [''];
 }
 
+// Diámetros (lecturas en puntos A–D): cada muestra admite hasta 2 lecturas fuera de límites.
+// Quedan registradas y anotadas, pero no reprueban la muestra; la verificación final es el ensamble de tapa.
+// Pesos (una sola lectura) siguen sin tolerancia. Pedido de Camilo, 2026-12-02.
+const DIM_TOLERANCE = 2;
+
 function inLimits(value, lic, lsc) {
   return value >= lic && value <= lsc;
 }
@@ -47,7 +52,8 @@ async function evaluateLot(db, lotId) {
     WHERE s.lot_id = ? ORDER BY s.sample_no`).all(lotId);
 
   const problems = [];
-  const specSummary = specs.map((s) => ({ spec: s, values: [], out: 0 }));
+  const tolerated = [];
+  const specSummary = specs.map((s) => ({ spec: s, values: [], out: 0, outTol: 0 }));
   const bySpecId = new Map(specSummary.map((x) => [x.spec.id, x]));
 
   for (const sample of samples) {
@@ -56,6 +62,7 @@ async function evaluateLot(db, lotId) {
     sample.values = {};
     sample.ok = true;
     sample.complete = true;
+    const outs = [];
     for (const spec of specs) {
       for (const pt of specPoints(spec)) {
         const m = map.get(`${spec.id}|${pt}`);
@@ -69,11 +76,19 @@ async function evaluateLot(db, lotId) {
         sample.values[key] = { value: m.value, ok };
         bySpecId.get(spec.id).values.push(m.value);
         if (!ok) {
-          sample.ok = false;
           bySpecId.get(spec.id).out++;
-          problems.push(`Muestra ${sample.sample_no}: ${spec.characteristic}${pt ? ' punto ' + pt : ''} = ${m.value} ${spec.unit} (límites ${m.lic}–${m.lsc})`);
+          outs.push({ spec, dim: specPoints(spec).length > 1, text: `Muestra ${sample.sample_no}: ${spec.characteristic}${pt ? ' punto ' + pt : ''} = ${m.value} ${spec.unit} (límites ${m.lic}–${m.lsc})` });
         }
       }
+    }
+    const dimOut = outs.filter((o) => o.dim).length;
+    sample.dimOut = dimOut;
+    sample.tolerated = outs.length > 0 && outs.every((o) => o.dim) && dimOut <= DIM_TOLERANCE;
+    if (sample.tolerated) {
+      for (const o of outs) { tolerated.push(o.text); bySpecId.get(o.spec.id).outTol++; }
+    } else if (outs.length) {
+      sample.ok = false;
+      for (const o of outs) problems.push(o.text);
     }
     if (!sample.complete) problems.push(`Muestra ${sample.sample_no}: faltan mediciones`);
   }
@@ -84,7 +99,7 @@ async function evaluateLot(db, lotId) {
     x.min = v.length ? Math.min(...v) : null;
     x.max = v.length ? Math.max(...v) : null;
     x.avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-    x.ok = v.length > 0 && x.out === 0;
+    x.ok = v.length > 0 && x.out === x.outTol;
   }
 
   const testTypes = await db.prepare('SELECT * FROM test_types WHERE active = 1 ORDER BY id').all();
@@ -119,7 +134,7 @@ async function evaluateLot(db, lotId) {
   const testsOk = testsComplete && tests.filter((t) => t.type.active).every((t) => t.result.result === 'pasa');
 
   return {
-    lot, specs, samples, specSummary, tests, problems,
+    lot, specs, samples, specSummary, tests, problems, tolerated,
     measurementsComplete, measurementsOk, testsComplete, testsOk,
     complete: measurementsComplete && testsComplete,
     conforme: measurementsOk && testsOk,
@@ -155,8 +170,9 @@ function releaseLot(db, lotId, user, notes) {
       specSummary: ev.specSummary.map((x) => ({
         component: x.spec.component, characteristic: x.spec.characteristic, unit: x.spec.unit,
         points: x.spec.points, lic: x.spec.lic, lcc: x.spec.lcc, lsc: x.spec.lsc,
-        n: x.n, min: x.min, max: x.max, avg: x.avg, ok: x.ok,
+        n: x.n, min: x.min, max: x.max, avg: x.avg, ok: x.ok, out: x.out, outTol: x.outTol,
       })),
+      tolerated: ev.tolerated,
       samples: ev.samples.map((s) => ({ sample_no: s.sample_no, taken_by: s.taken_by_name, taken_at: s.taken_at, values: s.values })),
       specs: ev.specs.map((s) => ({ id: s.id, characteristic: s.characteristic, unit: s.unit, points: s.points })),
       tests: ev.tests.filter((t) => t.result).map((t) => ({
@@ -173,4 +189,4 @@ function releaseLot(db, lotId, user, notes) {
   });
 }
 
-module.exports = { resisted, unitsDone, evaluateLot, releaseLot, specPoints, inLimits, getLot, nextCertificateNumber };
+module.exports = { DIM_TOLERANCE, resisted, unitsDone, evaluateLot, releaseLot, specPoints, inLimits, getLot, nextCertificateNumber };

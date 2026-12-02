@@ -253,7 +253,7 @@ function createApp(db) {
     await audit(req, existing ? 'editar_muestra' : 'registrar_muestra', ev.lot.lot_number);
     const after = await evaluateLot(db, ev.lot.id);
     const s = existing ? after.samples.find((x) => x.id === existing.id) : after.samples[after.samples.length - 1];
-    flash(req, s.ok ? 'ok' : 'error', s.ok ? `Muestra ${s.sample_no} guardada: CONFORME` : `Muestra ${s.sample_no} guardada: tiene lecturas FUERA de especificación`);
+    flash(req, s.ok ? 'ok' : 'error', s.ok ? `Muestra ${s.sample_no} guardada: CONFORME${s.tolerated ? `, con ${s.dimOut} lectura(s) de diámetro fuera de límite que quedan anotadas` : ''}` : `Muestra ${s.sample_no} guardada: tiene lecturas FUERA de especificación`);
     const draft = /^[0-9]+-(nueva|[0-9]+)$/.test(String(req.body.draft || '')) ? `?guardado=${req.body.draft}` : '';
     res.redirect(`/lotes/${ev.lot.id}${draft}`);
   };

@@ -44,12 +44,17 @@
     <h3>Estado de conformidad</h3>
     <p class="big"><%= ev.conforme ? 'CUMPLE' : (ev.complete ? 'NO CUMPLE' : 'INCOMPLETO') %></p>
     <ul class="checks">
-      <li class="<%= ev.measurementsOk ? 'ok' : 'bad' %>">Especificaciones: <%= ev.samples.length %> muestra(s), <%= ev.measurementsOk ? 'todas dentro de límites' : (ev.measurementsComplete ? 'con lecturas fuera de límites' : 'faltan datos') %></li>
+      <li class="<%= ev.measurementsOk ? 'ok' : 'bad' %>">Especificaciones: <%= ev.samples.length %> muestra(s), <%= ev.measurementsOk ? (ev.tolerated.length ? `dentro de límites, con ${ev.tolerated.length} lectura(s) de diámetro anotada(s)` : 'todas dentro de límites') : (ev.measurementsComplete ? 'con lecturas fuera de límites' : 'faltan datos') %></li>
       <li class="<%= ev.testsOk ? 'ok' : 'bad' %>">Pruebas: <%= ev.testsOk ? 'todas aprobadas' : (ev.testsComplete ? 'alguna no aprobada' : 'pendientes') %></li>
     </ul>
     <% if (ev.problems.length) { %>
       <details <%= ev.problems.length < 6 ? 'open' : '' %>><summary><%= ev.problems.length %> observación(es)</summary>
         <ul class="problems"><% for (const p of ev.problems) { %><li><%= p %></li><% } %></ul>
+      </details>
+    <% } %>
+    <% if (ev.tolerated.length) { %>
+      <details><summary><%= ev.tolerated.length %> lectura(s) de diámetro anotada(s) (se admiten hasta 2 por muestra)</summary>
+        <ul class="problems"><% for (const p of ev.tolerated) { %><li><%= p %></li><% } %></ul>
       </details>
     <% } %>
   </div>
@@ -69,7 +74,7 @@
         <td><%= x.spec.lic %></td><td><%= x.spec.lcc ?? '—' %></td><td><%= x.spec.lsc %></td>
         <td><%= x.n %></td>
         <td><%= x.min ?? '—' %></td><td><%= x.max ?? '—' %></td><td><%= x.avg === null ? '—' : x.avg.toFixed(2) %></td>
-        <td><% if (!x.n) { %><span class="muted">Sin datos</span><% } else if (x.ok) { %><span class="tag ok">Conforme</span><% } else { %><span class="tag bad"><%= x.out %> fuera</span><% } %></td>
+        <td><% if (!x.n) { %><span class="muted">Sin datos</span><% } else if (x.ok) { %><span class="tag ok">Conforme<%= x.outTol ? ` · ${x.outTol} anotada(s)` : '' %></span><% } else { %><span class="tag bad"><%= x.out %> fuera</span><% } %></td>
       </tr>
     <% } %>
     </tbody>
@@ -80,7 +85,7 @@
   <% for (const s of ev.samples) { %>
     <details class="sample">
       <summary>Muestra <%= s.sample_no %> · <%= s.taken_by_name %> · <%= s.taken_at %>
-        <span class="tag <%= s.ok && s.complete ? 'ok' : 'bad' %>"><%= !s.complete ? 'Incompleta' : (s.ok ? 'Conforme' : 'No conforme') %></span></summary>
+        <span class="tag <%= s.ok && s.complete ? 'ok' : 'bad' %>"><%= !s.complete ? 'Incompleta' : (s.ok ? (s.tolerated ? `Conforme · ${s.dimOut} anotada(s)` : 'Conforme') : 'No conforme') %></span></summary>
       <div class="hscroll"><table class="grid compact">
         <thead><tr><th>Característica</th><% for (const p of 'ABCD') { %><th><%= p %></th><% } %></tr></thead>
         <tbody>

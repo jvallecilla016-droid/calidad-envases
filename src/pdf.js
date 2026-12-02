@@ -63,13 +63,14 @@ function certificatePdf(snap, stream, photos = []) {
   y = tableHeader(doc, cols, L, y);
   for (const s of snap.specSummary) {
     const pts = s.points ? s.points.split(',').length : 1;
-    const row = [s.characteristic, s.unit, String(pts), fmt(s.lic), fmt(s.lcc), fmt(s.lsc), fmt(s.min, 2), fmt(s.max, 2), fmt(s.avg, 2), s.ok ? 'CONFORME' : 'NO CONFORME'];
+    const row = [s.characteristic, s.unit, String(pts), fmt(s.lic), fmt(s.lcc), fmt(s.lsc), fmt(s.min, 2), fmt(s.max, 2), fmt(s.avg, 2), specResult(s.ok, s.outTol)];
     y = tableRow(doc, cols, row, L, y, { last: s.ok ? '#1d7a35' : '#b3261e' });
   }
   y += 6;
   doc.font('Helvetica-Oblique').fontSize(7.5).fillColor('#444')
-    .text('Cada diámetro se midió en los puntos A–D de cada muestra. Todas las lecturas quedaron dentro de LIC–LSC.', L, y, { width: W });
+    .text(`Cada diámetro se midió en los puntos A–D de cada muestra. ${snap.tolerated && snap.tolerated.length ? 'Las lecturas fuera de LIC–LSC se indican en la anotación y en el anexo.' : 'Todas las lecturas quedaron dentro de LIC–LSC.'}`, L, y, { width: W });
   doc.fillColor('#000');
+  if (snap.tolerated && snap.tolerated.length) { y = doc.y + 4; y = dimAnnotation(doc, snap.tolerated, L, y, W) - 14; }
   y += 18;
 
   // Pruebas
@@ -136,7 +137,7 @@ function certificatePdf(snap, stream, photos = []) {
     for (const spec of snap.specs) {
       if (spec.points) {
         const vals = spec.points.split(',').map((p) => sample.values[`${spec.id}|${p}`]);
-        y = tableRow(doc, pcols, [`${spec.characteristic} (${spec.unit})`, ...vals.map((v) => (v ? fmt(v.value, 2) : '—'))], L, y);
+        y = tableRow(doc, pcols, [`${spec.characteristic} (${spec.unit})`, ...vals.map((v) => (v ? fmt(v.value, 2) + (v.ok ? '' : ' (fuera)') : '—'))], L, y);
       } else {
         const v = sample.values[`${spec.id}|`];
         const single = [['', 150, 'left'], ['', W - 150, 'left']];
@@ -286,7 +287,8 @@ function lotReportPdf(ev, photos, stream) {
     doc.text('• ' + p, L + 4, y, { width: W - 8 });
     y = doc.y + 2;
   }
-  y += 8;
+  y += 4;
+  y = dimAnnotation(doc, ev.tolerated, L, y, W) + 4;
 
   if (y > doc.page.height - 120) { doc.addPage(); y = 40; }
   y = sectionTitle(doc, '3. Especificaciones (peso y dimensiones)', L, y, W);
@@ -294,7 +296,7 @@ function lotReportPdf(ev, photos, stream) {
   y = tableHeader(doc, cols, L, y);
   for (const x of ev.specSummary) {
     const s = x.spec;
-    const res = x.n ? (x.ok ? 'CONFORME' : 'NO CONFORME') : 'SIN DATOS';
+    const res = x.n ? specResult(x.ok, x.outTol) : 'SIN DATOS';
     y = tableRow(doc, cols, [s.characteristic, s.unit, fmt(s.lic), fmt(s.lsc), fmt(x.min, 2), fmt(x.max, 2), String(x.out), res], L, y, { last: x.ok ? '#1d7a35' : RED });
   }
   y += 10;
@@ -366,6 +368,21 @@ function annotations(doc, tests, L, y, W) {
   }
   return y;
 }
+
+// Diámetros fuera de límite que se admiten (hasta 2 por muestra): quedan anotados.
+function dimAnnotation(doc, list, L, y, W) {
+  if (!list || !list.length) return y;
+  const txt = `ANOTACIÓN · Diámetros fuera de límite (se admiten hasta 2 lecturas por muestra; la verificación final es el ensamble de tapa): ${list.join('; ')}.`;
+  doc.font('Helvetica-Bold').fontSize(8);
+  const h = doc.heightOfString(txt, { width: W - 16 }) + 10;
+  if (y + h > doc.page.height - 45) { doc.addPage(); y = 40; }
+  doc.rect(L, y, W, h).fillAndStroke('#fff4e0', '#d9a74a');
+  doc.fillColor('#8a5a00').text(txt, L + 8, y + 5, { width: W - 16 });
+  doc.fillColor('#000');
+  return y + h + 4;
+}
+
+const specResult = (ok, outTol) => (ok ? (outTol ? 'CONFORME (anotado)' : 'CONFORME') : 'NO CONFORME');
 
 // Envases que no cumplieron en una prueba por envase: [{ unit, res }].
 function failedUnits(t) {
