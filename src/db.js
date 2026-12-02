@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS test_types (
 );
 CREATE TABLE IF NOT EXISTS lots (
   id INTEGER PRIMARY KEY,
-  lot_number TEXT UNIQUE NOT NULL,
+  lot_number TEXT NOT NULL,
   product_id INTEGER NOT NULL REFERENCES products(id),
   production_date TEXT NOT NULL,
   shift TEXT,
@@ -505,7 +505,27 @@ const MIGRATIONS = [
     await db.prepare("UPDATE test_types SET items = ?, checks = ?, min_ok = ? WHERE code = 'VISUAL'")
       .run(VISUAL_DEFECTS_V2.join(','), VISUAL_DEFECTS_V2.length, VISUAL_DEFECTS_V2.length);
   },
+  // 17. El mismo número de lote (y la misma orden) se puede registrar varias veces: el lote sigue
+  // saliendo de producción durante el día (pedido de Camilo, 2026-12-02). Cada registro es un lote aparte.
+  async (db) => {
+    if (db.kind === 'pg') {
+      const cons = await db.prepare(`SELECT c.conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+        WHERE t.relname = 'lots' AND c.contype = 'u'`).all();
+      for (const c of cons) await db.exec(`ALTER TABLE lots DROP CONSTRAINT "${c.conname}"`);
+    } else {
+      const row = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lots'").get();
+      if (row && /lot_number TEXT UNIQUE NOT NULL/.test(row.sql)) {
+        // SQLite no deja quitar un UNIQUE: se rehace la tabla (con llaves foráneas apagadas, ver migrate).
+        await db.exec(row.sql.replace(/CREATE TABLE (IF NOT EXISTS )?"?lots"?/, 'CREATE TABLE lots_new').replace('lot_number TEXT UNIQUE NOT NULL', 'lot_number TEXT NOT NULL'));
+        await db.exec('INSERT INTO lots_new SELECT * FROM lots');
+        await db.exec('DROP TABLE lots');
+        await db.exec('ALTER TABLE lots_new RENAME TO lots');
+      }
+    }
+    await db.exec('CREATE INDEX IF NOT EXISTS lots_lot_number ON lots (lot_number)');
+  },
 ];
+MIGRATIONS[16].fkOff = true;
 
 const VISUAL_DEFECTS = ['Burbujas', 'Contaminación', 'Color no conforme', 'Faltos', 'Grietas orificios y rotos', 'Olas', 'Puntos negros', 'Quemados', 'Rayas o mancha', 'Transparencias', 'Otros'];
 const VISUAL_DEFECTS_V2 = VISUAL_DEFECTS.filter((d) => d !== 'Otros');
@@ -537,12 +557,16 @@ async function migrate(db) {
   const row = await db.prepare("SELECT value FROM meta WHERE key = 'version'").get();
   let version = row ? Number(row.value) : 0;
   while (version < MIGRATIONS.length) {
+    // En SQLite, rehacer una tabla exige apagar las llaves foráneas fuera de la transacción.
+    const fkOff = MIGRATIONS[version].fkOff && db.kind !== 'pg';
+    if (fkOff) await db.exec('PRAGMA foreign_keys = OFF');
     await tx(db, async (db) => {
       await MIGRATIONS[version](db);
       version += 1;
       await db.prepare("DELETE FROM meta WHERE key = 'version'").run();
       await db.prepare("INSERT INTO meta (key, value) VALUES ('version', ?)").run(String(version));
     });
+    if (fkOff) await db.exec('PRAGMA foreign_keys = ON');
   }
 }
 

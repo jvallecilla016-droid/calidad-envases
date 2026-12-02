@@ -153,15 +153,8 @@ function createApp(db) {
     const products = await db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY code').all();
     const lotNumber = String(f.lot_number || '').trim().toUpperCase();
     let error = null;
-    // Varias personas de calidad revisan el mismo lote durante el día: si el número ya existe,
-    // se abre ese lote para agregar muestras y pruebas, sin crear otro ni perder lo registrado.
-    const existing = lotNumber ? await db.prepare('SELECT id, status FROM lots WHERE lot_number = ?').get(lotNumber) : null;
-    if (existing) {
-      flash(req, 'ok', existing.status === 'en_proceso' || existing.status === 'en_revision'
-        ? `El lote ${lotNumber} ya existe. Se abrió para que agregues tus muestras y pruebas.`
-        : `El lote ${lotNumber} ya existe y tiene decisión. Se abrió para que lo consultes.`);
-      return res.redirect(`/lotes/${existing.id}`);
-    }
+    // El mismo número de lote y orden se pueden registrar varias veces: el lote sigue saliendo
+    // de producción durante el día y cada registro es una revisión aparte (pedido de Camilo, 2026-12-02).
     if (!lotNumber) error = 'El número de lote es obligatorio';
     else if (!products.some((p) => p.id === Number(f.product_id))) error = 'Selecciona un producto';
     else if (!f.production_date) error = 'La fecha de producción es obligatoria';
