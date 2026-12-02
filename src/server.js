@@ -153,10 +153,18 @@ function createApp(db) {
     const products = await db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY code').all();
     const lotNumber = String(f.lot_number || '').trim().toUpperCase();
     let error = null;
+    // Varias personas de calidad revisan el mismo lote durante el día: si el número ya existe,
+    // se abre ese lote para agregar muestras y pruebas, sin crear otro ni perder lo registrado.
+    const existing = lotNumber ? await db.prepare('SELECT id, status FROM lots WHERE lot_number = ?').get(lotNumber) : null;
+    if (existing) {
+      flash(req, 'ok', existing.status === 'en_proceso' || existing.status === 'en_revision'
+        ? `El lote ${lotNumber} ya existe. Se abrió para que agregues tus muestras y pruebas.`
+        : `El lote ${lotNumber} ya existe y tiene decisión. Se abrió para que lo consultes.`);
+      return res.redirect(`/lotes/${existing.id}`);
+    }
     if (!lotNumber) error = 'El número de lote es obligatorio';
     else if (!products.some((p) => p.id === Number(f.product_id))) error = 'Selecciona un producto';
     else if (!f.production_date) error = 'La fecha de producción es obligatoria';
-    else if (await db.prepare('SELECT 1 FROM lots WHERE lot_number = ?').get(lotNumber)) error = `El lote ${lotNumber} ya existe`;
     const lists = await lotLists();
     if (!error && (!cleanColor(f.color) || !cleanColor(f.lid_color))) error = 'Escribe el color del cuñete o galón y el de la tapa';
     if (!error && (!lists.materials.includes(f.material) || !lists.materials.includes(f.lid_material))) error = 'Selecciona el material del cuñete o galón y el de la tapa';
