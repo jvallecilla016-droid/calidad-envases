@@ -13,7 +13,7 @@ const indicadores = require('./indicadores');
 // Cambia en cada despliegue: se agrega a los enlaces del PDF para no usar copias guardadas.
 const APP_VERSION = process.env.RENDER_GIT_COMMIT ? process.env.RENDER_GIT_COMMIT.slice(0, 7) : String(Date.now());
 const ROLE_NAMES = { inspector: 'Aprendiz / Operario', analista: 'Auxiliar de calidad', jefe: 'Jefe de calidad' };
-const STATUS_NAMES = { en_proceso: 'En proceso', en_revision: 'En revisión', liberado: 'Liberado', rechazado: 'Rechazado' };
+const STATUS_NAMES = { en_proceso: 'En proceso', en_revision: 'En revisión', liberado: 'Aprobado', rechazado: 'No aprobado' };
 
 function createApp(db) {
   const app = express();
@@ -144,6 +144,11 @@ function createApp(db) {
   const lotLists = async () => ({ materials: await getList('materials') });
   const cleanColor = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const cleanOrder = (v) => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 40) || null;
+  // Ciclo de inyección en segundos; acepta coma decimal. Vacío o inválido queda sin dato.
+  const cleanCycle = (v) => {
+    const n = Number(String(v || '').trim().replace(',', '.'));
+    return String(v || '').trim() && Number.isFinite(n) && n > 0 && n < 10000 ? String(Math.round(n * 100) / 100) : null;
+  };
   app.get('/lotes/nuevo', auth, async (req, res) => {
     const products = await db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY code').all();
     res.render('lot_new', { title: 'Nuevo lote', products, form: {}, error: null, ...(await lotLists()) });
@@ -161,9 +166,10 @@ function createApp(db) {
     const lists = await lotLists();
     if (!error && (!cleanColor(f.color) || !cleanColor(f.lid_color))) error = 'Escribe el color del cuñete o galón y el de la tapa';
     if (!error && (!lists.materials.includes(f.material) || !lists.materials.includes(f.lid_material))) error = 'Selecciona el material del cuñete o galón y el de la tapa';
+    if (!error && String(f.injection_cycle || '').trim() && !cleanCycle(f.injection_cycle)) error = 'El ciclo de inyección debe ser un número de segundos, por ejemplo 32,5';
     if (error) return res.status(400).render('lot_new', { title: 'Nuevo lote', products, form: f, error, ...lists });
-    const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
+    const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, injection_cycle, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
       f.quantity ? Number(f.quantity) : null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
     await audit(req, 'crear_lote', lotNumber);
     flash(req, 'ok', `Lote ${lotNumber} creado. Registra las muestras y las pruebas.`);
@@ -196,8 +202,8 @@ function createApp(db) {
       flash(req, 'error', 'Escribe los colores y selecciona los materiales del cuñete o galón y de la tapa');
     } else {
       const b = req.body;
-      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ? WHERE id = ?')
-        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), lot.id);
+      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ?, injection_cycle = ? WHERE id = ?')
+        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), cleanCycle(b.injection_cycle), lot.id);
       await audit(req, 'cambiar_color_material', `${lot.lot_number}: cuñete ${cleanColor(b.color)}, ${b.material}; tapa ${cleanColor(b.lid_color)}, ${b.lid_material}`);
       flash(req, 'ok', 'Datos del lote guardados');
     }
@@ -374,17 +380,18 @@ function createApp(db) {
     }
     res.redirect(`/lotes/${req.ev.lot.id}`);
   });
-  app.post('/lotes/:id/rechazar', role('jefe'), loadLot, async (req, res) => {
+  // «Lote no aprobado»: lo decide la persona de calidad que cierra el lote (pedido de Camilo, 2026-12-02).
+  app.post('/lotes/:id/rechazar', auth, loadLot, async (req, res) => {
     if (!['en_revision', 'en_proceso'].includes(req.ev.lot.status)) return res.redirect(`/lotes/${req.ev.lot.id}`);
     const notes = (req.body.decision_notes || '').trim();
     if (!notes) {
-      flash(req, 'error', 'Escribe el motivo del rechazo');
+      flash(req, 'error', 'Escribe el motivo por el que el lote no se aprueba');
       return res.redirect(`/lotes/${req.ev.lot.id}`);
     }
     await db.prepare(`UPDATE lots SET status = 'rechazado', decided_by = ?, decided_at = NOW(), decision_notes = ? WHERE id = ?`)
       .run(req.session.user.id, notes, req.ev.lot.id);
     await audit(req, 'rechazar_lote', `${req.ev.lot.lot_number}: ${notes}`);
-    flash(req, 'ok', 'Lote rechazado');
+    flash(req, 'ok', 'Lote no aprobado. Ya puedes imprimir el informe.');
     res.redirect(`/lotes/${req.ev.lot.id}`);
   });
 

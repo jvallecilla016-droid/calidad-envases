@@ -524,6 +524,10 @@ const MIGRATIONS = [
     }
     await db.exec('CREATE INDEX IF NOT EXISTS lots_lot_number ON lots (lot_number)');
   },
+  // 18. Ciclo de inyección del lote, en segundos (pedido de Camilo, 2026-12-02). Opcional.
+  async (db) => {
+    await addColumn(db, 'lots', 'injection_cycle', 'TEXT');
+  },
 ];
 MIGRATIONS[16].fkOff = true;
 

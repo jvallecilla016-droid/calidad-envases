@@ -36,6 +36,7 @@ function certificatePdf(snap, stream, photos = []) {
   const info = [
     ['Lote de producción', lot.lot_number],
     ['Orden de producción', lot.production_order || '—'],
+    ['Ciclo de inyección', lot.injection_cycle ? `${String(lot.injection_cycle).replace('.', ',')} s` : '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],
@@ -103,7 +104,7 @@ function certificatePdf(snap, stream, photos = []) {
   doc.font('Helvetica').fontSize(8.5);
   const boxH = 27 + doc.heightOfString(verdict, { width: W - 20 });
   doc.rect(L, y, W, boxH).fill('#e8f3ea');
-  doc.fillColor('#1d7a35').font('Helvetica-Bold').fontSize(12).text('DICTAMEN: LOTE LIBERADO', L + 10, y + 6);
+  doc.fillColor('#1d7a35').font('Helvetica-Bold').fontSize(12).text('DICTAMEN: LOTE APROBADO', L + 10, y + 6);
   doc.font('Helvetica').fontSize(8.5).fillColor('#222').text(verdict, L + 10, y + 21, { width: W - 20 });
   y += boxH + 10;
   if (lot.decision_notes) {
@@ -228,7 +229,7 @@ function certificatePdf(snap, stream, photos = []) {
   doc.end();
 }
 
-const STATUS = { en_proceso: 'En proceso', en_revision: 'En revisión', liberado: 'Liberado', rechazado: 'Rechazado' };
+const STATUS = { en_proceso: 'En proceso', en_revision: 'En revisión', liberado: 'Lote aprobado', rechazado: 'Lote no aprobado' };
 
 // Informe del lote en cualquier estado, con hallazgos y evidencia fotográfica.
 // Si el lote se rechazó, sale como «Informe de lote rechazado» con el motivo.
@@ -245,7 +246,7 @@ function lotReportPdf(ev, photos, stream) {
   doc.rect(L, 40, W, 60).stroke(tone);
   const tx = brand(doc, L);
   doc.fillColor('#1f3b57').font('Helvetica-Bold').fontSize(12).text(COMPANY(), tx, 49, { width: L + W - 170 - tx });
-  doc.fillColor(tone).font('Helvetica-Bold').fontSize(11).text(rejected ? 'INFORME DE LOTE RECHAZADO' : 'INFORME DE LOTE', tx, 69, { width: L + W - 170 - tx });
+  doc.fillColor(tone).font('Helvetica-Bold').fontSize(11).text(rejected ? 'INFORME DE LOTE NO APROBADO' : 'INFORME DE LOTE', tx, 69, { width: L + W - 170 - tx });
   doc.fontSize(9).font('Helvetica').fillColor('#333').text('Control de calidad de producto terminado', tx, 86);
   doc.rect(L + W - 160, 40, 160, 60).fill(tone);
   doc.fillColor('#fff').fontSize(9).text('LOTE', L + W - 160, 52, { width: 160, align: 'center' });
@@ -255,6 +256,7 @@ function lotReportPdf(ev, photos, stream) {
   let y = 115;
   const info = [
     ['Orden de producción', lot.production_order || '—'],
+    ['Ciclo de inyección', lot.injection_cycle ? `${String(lot.injection_cycle).replace('.', ',')} s` : '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],
@@ -264,7 +266,7 @@ function lotReportPdf(ev, photos, stream) {
     ...pieceRows(lot),
     ['Estado', STATUS[lot.status] + (lot.certificate_number ? ` (${lot.certificate_number})` : '')],
     ['Fecha del informe', new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })],
-    ...(lot.decided_at ? [[rejected ? 'Rechazado por' : 'Decidido por', lot.decided_by_name], [rejected ? 'Fecha de rechazo' : 'Fecha de decisión', lot.decided_at]] : []),
+    ...(lot.decided_at ? [[rejected ? 'No aprobó' : 'Aprobó', lot.decided_by_name], ['Fecha de decisión', lot.decided_at]] : []),
   ];
   const colW = W / 2;
   info.forEach(([k, v], i) => {
@@ -275,7 +277,7 @@ function lotReportPdf(ev, photos, stream) {
   });
   y += Math.ceil(info.length / 2) * 18 + 10;
 
-  y = sectionTitle(doc, rejected ? '1. Motivo del rechazo' : '1. Observaciones', L, y, W);
+  y = sectionTitle(doc, rejected ? '1. Motivo por el que no se aprueba' : '1. Observaciones', L, y, W);
   doc.font('Helvetica').fontSize(9).text((rejected ? lot.decision_notes : [lot.notes, lot.decision_notes].filter(Boolean).join(' · ')) || '—', L + 4, y, { width: W - 8 });
   y = doc.y + 10;
 
@@ -331,7 +333,7 @@ function lotReportPdf(ev, photos, stream) {
   if (y > doc.page.height - 110) { doc.addPage(); y = 40; }
   y = Math.max(y + 20, doc.y + 30);
   const sw = (W - 40) / 2;
-  [[rejected ? 'Rechazó' : 'Elaboró (calidad)', rejected ? lot.decided_by_name : ''], ['Recibe (producción)', '']].forEach(([k, v], i) => {
+  [[rejected ? 'No aprobó (calidad)' : 'Elaboró (calidad)', rejected ? lot.decided_by_name : ''], ['Recibe (producción)', '']].forEach(([k, v], i) => {
     const x = L + i * (sw + 40);
     doc.moveTo(x, y + 30).lineTo(x + sw, y + 30).stroke('#555');
     doc.font('Helvetica-Bold').fontSize(8.5).text(k, x, y + 34, { width: sw, align: 'center' });
@@ -343,7 +345,7 @@ function lotReportPdf(ev, photos, stream) {
     doc.switchToPage(i);
     doc.page.margins.bottom = 0;
     doc.font('Helvetica').fontSize(7.5).fillColor('#666').text(
-      `${rejected ? 'Informe de rechazo' : 'Informe del lote'} · Lote ${lot.lot_number} · Página ${i + 1} de ${range.count}`,
+      `${rejected ? 'Informe de lote no aprobado' : 'Informe del lote'} · Lote ${lot.lot_number} · Página ${i + 1} de ${range.count}`,
       L, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
   }
   doc.end();
