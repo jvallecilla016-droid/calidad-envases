@@ -10,9 +10,10 @@
     <p class="muted">Color: <strong><%= l.color || 'sin definir' %></strong> · Material: <strong><%= l.material || 'sin definir' %></strong></p>
     <% } %>
     <% if (l.status === 'en_proceso' || l.status === 'en_revision') { %>
-    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar orden, color o material' : 'Definir orden, color y material' %></summary>
+    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar orden, ciclo, color o material' : 'Definir orden, ciclo, color y material' %></summary>
       <form method="post" action="/lotes/<%= l.id %>/datos" class="card narrow">
         <label>Orden de producción <input name="production_order" value="<%= l.production_order || '' %>" maxlength="40" placeholder="Ej.: OP-1234"></label>
+        <label>Ciclo de inyección (segundos) <input name="injection_cycle" value="<%= l.injection_cycle || '' %>" inputmode="decimal" maxlength="10" placeholder="Ej.: 32,5"></label>
         <%- include('partials/piezas', { d: l }) %>
         <button class="btn small">Guardar</button>
       </form>
@@ -30,12 +31,13 @@
     <h3>Datos del lote</h3>
     <dl>
       <dt>Orden de producción</dt><dd><%= l.production_order || '—' %></dd>
+      <dt>Ciclo de inyección</dt><dd><%= l.injection_cycle ? String(l.injection_cycle).replace('.', ',') + ' s' : '—' %></dd>
       <dt>Fecha producción</dt><dd><%= l.production_date %></dd>
       <dt>Turno / máquina</dt><dd><%= [l.shift, l.machine].filter(Boolean).join(' / ') || '—' %></dd>
       <dt>Cantidad</dt><dd><%= l.quantity || '—' %></dd>
       <dt>Creado por</dt><dd><%= l.created_by_name %> · <%= l.created_at %></dd>
       <% if (l.submitted_by_name) { %><dt>Revisó</dt><dd><%= l.submitted_by_name %> · <%= l.submitted_at %></dd><% } %>
-      <% if (l.decided_by_name) { %><dt><%= l.status === 'liberado' ? 'Aprobó' : 'Rechazó' %></dt><dd><%= l.decided_by_name %> · <%= l.decided_at %></dd><% } %>
+      <% if (l.decided_by_name) { %><dt><%= l.status === 'liberado' ? 'Aprobó' : 'No aprobó' %></dt><dd><%= l.decided_by_name %> · <%= l.decided_at %></dd><% } %>
       <% if (l.decision_notes) { %><dt>Decisión</dt><dd><%= l.decision_notes %></dd><% } %>
       <% if (l.notes) { %><dt>Observaciones</dt><dd><%= l.notes %></dd><% } %>
     </dl>
@@ -174,32 +176,33 @@
 </section>
 
 <section>
-  <h2>3. Liberación</h2>
+  <h2>3. Decisión del lote</h2>
   <% if (l.status === 'en_proceso' || l.status === 'en_revision') { %>
-    <div class="card narrow">
-      <form method="post" action="/lotes/<%= l.id %>/liberar">
-        <label>Observaciones de liberación (opcional) <input name="decision_notes"></label>
-        <button class="btn primary wide" <%= ev.conforme ? '' : 'disabled' %>>Emitir certificado de calidad</button>
+    <p class="muted">Al terminar las muestras y pruebas, elige cómo queda el lote. La decisión sale en el documento.</p>
+    <div class="decision">
+      <form method="post" action="/lotes/<%= l.id %>/liberar" class="card decision-ok">
+        <h3>Lote aprobado</h3>
+        <label>Observaciones (opcional) <input name="decision_notes"></label>
+        <button class="btn primary wide" <%= ev.conforme ? '' : 'disabled' %>>Lote aprobado · emitir certificado</button>
         <% if (!ev.conforme) { %><p class="muted">Se habilita cuando el lote tiene todas sus muestras y pruebas, y todo cumple. Revisa las observaciones de arriba.</p>
-        <% } else { %><p class="muted">Recibe su consecutivo y queda listo para imprimir. El jefe de calidad lo verá para su visto bueno.</p><% } %>
+        <% } else { %><p class="muted">Recibe su consecutivo y queda listo para imprimir.</p><% } %>
+      </form>
+      <form method="post" action="/lotes/<%= l.id %>/rechazar" class="card decision-no">
+        <h3>Lote no aprobado</h3>
+        <label>Motivo * <input name="decision_notes" required maxlength="500"></label>
+        <button class="btn danger wide">Lote no aprobado · generar informe</button>
+        <p class="muted">Antes, agrega las fotos de evidencia en la sección 4. Salen en el informe.</p>
       </form>
     </div>
-    <% if (role === 'jefe') { %>
-      <form method="post" action="/lotes/<%= l.id %>/rechazar" class="card narrow">
-        <label>Rechazar el lote (motivo) <input name="decision_notes" required></label>
-        <p class="muted">Antes de rechazar, agrega las fotos de evidencia en la sección 4. Salen en el informe del lote.</p>
-        <button class="btn danger">Rechazar lote</button>
-      </form>
-    <% } %>
     <% if (l.status === 'en_revision' && role !== 'inspector') { %>
       <form method="post" action="/lotes/<%= l.id %>/devolver" class="inline"><button class="btn small">Devolver a proceso para corregir</button></form>
     <% } %>
   <% } else if (l.status === 'liberado') { %>
-    <p>Lote liberado con el certificado <strong><%= l.certificate_number %></strong>.</p>
+    <p><strong class="ok">Lote aprobado</strong> con el certificado <strong><%= l.certificate_number %></strong>.</p>
     <a class="btn primary" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>" target="_blank">Imprimir certificado</a>
   <% } else { %>
-    <p>Lote rechazado. Motivo: <%= l.decision_notes %></p>
-    <a class="btn primary" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>" target="_blank">Informe de rechazo (PDF)</a>
+    <p><strong class="bad">Lote no aprobado.</strong> Motivo: <%= l.decision_notes %></p>
+    <a class="btn primary" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>" target="_blank">Informe de lote no aprobado (PDF)</a>
   <% } %>
 </section>
 

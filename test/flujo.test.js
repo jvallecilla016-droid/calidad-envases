@@ -38,7 +38,7 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   assert.strictEqual(specs.length, 6);
 
   // El inspector crea el lote con el número que digita la planta
-  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', production_order: ' op-7781 ', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
+  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', production_order: ' op-7781 ', injection_cycle: '32,5', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
   assert.strictEqual(r.status, 302);
   const lotId = Number(r.headers.get('location').split('/').pop());
   r = await insp.post('/lotes', { lot_number: 'l-2611-045', product_id: prod.id, production_date: '2026-11-23', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
@@ -49,6 +49,8 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   await db.prepare('DELETE FROM lots WHERE id = ?').run(Number(r.headers.get('location').split('/').pop()));
   // Orden de producción: opcional, se guarda en mayúscula y se ve en el lote y en la búsqueda
   assert.strictEqual((await db.prepare('SELECT production_order FROM lots WHERE id = ?').get(lotId)).production_order, 'OP-7781');
+  assert.strictEqual((await db.prepare('SELECT injection_cycle FROM lots WHERE id = ?').get(lotId)).injection_cycle, '32.5');
+  assert.match(await (await insp.get(`/lotes/${lotId}`)).text(), /32,5 s/);
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('OP-7781'));
   assert.ok((await (await insp.get('/?q=7781')).text()).includes('L-2611-045'));
 
@@ -342,13 +344,18 @@ test('evidencia fotográfica en lote rechazado', async (t) => {
   for (let i = 0; i < 9; i++) await insp.post(`/lotes/${lot.id}/fotos`, { photo: 'data:image/png;base64,' + png });
   assert.strictEqual((await db.prepare('SELECT COUNT(*) AS n FROM lot_photos WHERE lot_id = ?').get(lot.id)).n, 10);
   await db.prepare('DELETE FROM lot_photos WHERE lot_id = ? AND caption IS NULL').run(lot.id);
-  await jefe.post(`/lotes/${lot.id}/rechazar`, { decision_notes: 'Envases rotos' });
+  // Cualquier persona de calidad marca «Lote no aprobado», con motivo obligatorio
+  assert.match(await (await insp.get(`/lotes/${lot.id}`)).text(), /Lote no aprobado · generar informe/);
+  await insp.post(`/lotes/${lot.id}/rechazar`, { decision_notes: '' });
+  assert.strictEqual((await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status, 'en_proceso');
+  await insp.post(`/lotes/${lot.id}/rechazar`, { decision_notes: 'Envases rotos' });
+  assert.strictEqual((await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status, 'rechazado');
   const pdf = await jefe.get(`/lotes/${lot.id}/informe.pdf`);
   assert.strictEqual(pdf.status, 200);
   assert.strictEqual(pdf.headers.get('content-type'), 'application/pdf');
   const bytes = Buffer.from(await pdf.arrayBuffer());
   assert.ok(bytes.subarray(0, 4).toString() === '%PDF');
-  assert.match(await (await jefe.get(`/lotes/${lot.id}`)).text(), /Informe de rechazo \(PDF\)/);
+  assert.match(await (await jefe.get(`/lotes/${lot.id}`)).text(), /Informe de lote no aprobado \(PDF\)/);
 
   // El aprendiz no elimina fotos; el jefe sí
   await insp.post(`/fotos/${fotos[0].id}/eliminar`);
