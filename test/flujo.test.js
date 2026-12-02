@@ -57,8 +57,8 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
     return { ...f, ...override };
   };
   const diamExt = specs.find((s) => s.characteristic === 'Diámetro externo cuñete');
-  // Muestra 1 con punto C fuera de límites
-  await insp.post(`/lotes/${lotId}/muestras`, form({ [`m_${diamExt.id}_C`]: '305' }));
+  // Muestra 1 con 3 lecturas de diámetro fuera de límites: más de 2, no se admite
+  await insp.post(`/lotes/${lotId}/muestras`, form({ [`m_${diamExt.id}_B`]: '305', [`m_${diamExt.id}_C`]: '305', [`m_${diamExt.id}_D`]: '305' }));
   await insp.post(`/lotes/${lotId}/muestras`, form());
   const { evaluateLot } = require('../src/quality');
   let ev = await evaluateLot(db, lotId);
@@ -138,9 +138,17 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   await insp.post(`/lotes/${lotId}/liberar`);
   assert.strictEqual((await evaluateLot(db, lotId)).lot.status, 'en_proceso');
 
-  // Se corrige la muestra 1 y el aprendiz emite el certificado
+  // Se corrige la muestra 1: quedan 2 lecturas de diámetro fuera, se admiten y quedan anotadas
   ev = await evaluateLot(db, lotId);
-  await insp.post(`/lotes/${lotId}/muestras/${ev.samples[0].id}`, form());
+  await insp.post(`/lotes/${lotId}/muestras/${ev.samples[0].id}`, form({ [`m_${diamExt.id}_C`]: '305', [`m_${diamExt.id}_D`]: '305' }));
+  ev = await evaluateLot(db, lotId);
+  assert.strictEqual(ev.measurementsOk, true);
+  assert.strictEqual(ev.tolerated.length, 2);
+  assert.ok(ev.tolerated[0].includes('punto C'));
+  // Un peso fuera de límites sigue sin admitirse
+  await insp.post(`/lotes/${lotId}/muestras/${ev.samples[1].id}`, form({ [`m_${specs.find((s) => !s.points).id}_X`]: '9999' }));
+  assert.strictEqual((await evaluateLot(db, lotId)).measurementsOk, false);
+  await insp.post(`/lotes/${lotId}/muestras/${ev.samples[1].id}`, form());
   await insp.post(`/lotes/${lotId}/liberar`, { decision_notes: 'Liberado para despacho' });
   ev = await evaluateLot(db, lotId);
   assert.strictEqual(ev.lot.status, 'liberado');
