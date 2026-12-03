@@ -475,7 +475,8 @@ function createApp(db) {
     const ind = await indicadores.calcular(db, req.query);
     const products = await db.prepare('SELECT id, code, name, molde FROM products ORDER BY code').all();
     const qs = new URLSearchParams(Object.entries(ind.filtros).filter(([, v]) => v).map(([k, v]) => [k, String(v)])).toString();
-    res.render('indicadores', { title: 'Indicadores', ind, products, qs, tab: 'indicadores' });
+    const ops = (await db.prepare("SELECT DISTINCT production_order AS op FROM lots WHERE production_order IS NOT NULL AND production_order <> '' ORDER BY production_order DESC LIMIT 200").all()).map((r) => r.op);
+    res.render('indicadores', { title: 'Indicadores', ind, products, ops, qs, tab: 'indicadores' });
   });
   app.get('/indicadores/lotes.csv', auth, async (req, res) => {
     const ind = await indicadores.calcular(db, req.query);
