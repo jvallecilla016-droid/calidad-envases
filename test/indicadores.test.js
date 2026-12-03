@@ -48,12 +48,18 @@ test('indicadores con lotes reales de la base de datos', async () => {
   assert.strictEqual((await calcular(db, { molde: 'Colada caliente' })).resumen.lotes, 1);
   assert.strictEqual((await calcular(db, { desde: '2026-11-10' })).resumen.lotes, 2);
   assert.strictEqual((await calcular(db, { hasta: '2026-11-02' })).resumen.lotes, 1);
+  // Orden de producción: con parte del número basta
+  await db.exec("UPDATE lots SET production_order = 'OP-7781' WHERE lot_number IN ('A1', 'A2')");
+  await db.exec("UPDATE lots SET production_order = 'OP-7790' WHERE lot_number = 'A3'");
+  assert.strictEqual((await calcular(db, { op: ' op-7781 ' })).resumen.lotes, 2);
+  assert.strictEqual((await calcular(db, { op: '7790' })).resumen.lotes, 1);
+  assert.strictEqual((await calcular(db, { op: 'OP-9999' })).resumen.lotes, 0);
   const prod = (await db.prepare("SELECT id FROM products WHERE code = 'REF04-CF'").get()).id;
   assert.strictEqual((await calcular(db, { producto: String(prod) })).resumen.lecturas_fuera, 1);
-  assert.deepStrictEqual(normalizaFiltros({ producto: '1; DROP', molde: 'x', desde: 'ayer' }), { producto: null, molde: '', desde: '', hasta: '' });
+  assert.deepStrictEqual(normalizaFiltros({ producto: '1; DROP', molde: 'x', desde: 'ayer' }), { producto: null, molde: '', desde: '', hasta: '', op: '' });
 
   const csv = csvLotes(ind.lotes);
-  assert.ok(csv.startsWith('﻿lote;fecha_produccion'));
+  assert.ok(csv.startsWith('﻿lote;orden_produccion;fecha_produccion'));
   assert.strictEqual(csv.trim().split('\r\n').length, 5);
   assert.strictEqual(semanaDe('2026-11-08'), '2026-11-02');
 });

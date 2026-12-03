@@ -8,7 +8,7 @@
   const maxSem = Math.max(1, ...ind.porSemana.map((s) => s.total));
   const maxPunto = Math.max(0, ...ind.porPunto.map((x) => x.fuera));
   const maxCar = Math.max(1, ...ind.porCaracteristica.map((x) => x.fuera));
-  const filtrado = f.producto || f.molde || f.desde || f.hasta;
+  const filtrado = f.producto || f.molde || f.desde || f.hasta || f.op;
 %>
 <div class="head">
   <h1>Indicadores de calidad</h1>
@@ -30,6 +30,10 @@
       <option value="">Todos</option>
       <% for (const m of ['Colada fría', 'Colada caliente']) { %><option <%= f.molde === m ? 'selected' : '' %>><%= m %></option><% } %>
     </select>
+  </label>
+  <label for="f-op">Orden de producción
+    <input id="f-op" name="op" value="<%= f.op %>" list="ops" maxlength="40" placeholder="Todas">
+    <datalist id="ops"><% for (const o of ops) { %><option value="<%= o %>"><% } %></datalist>
   </label>
   <label for="f-desde">Producido desde <input type="date" id="f-desde" name="desde" value="<%= f.desde %>"></label>
   <label for="f-hasta">Hasta <input type="date" id="f-hasta" name="hasta" value="<%= f.hasta %>"></label>

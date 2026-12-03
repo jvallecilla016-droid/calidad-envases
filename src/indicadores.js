@@ -20,6 +20,7 @@ function normalizaFiltros(q = {}) {
     molde: ['Colada fría', 'Colada caliente'].includes(q.molde) ? q.molde : '',
     desde: fecha(q.desde),
     hasta: fecha(q.hasta),
+    op: String(q.op || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 40),
   };
 }
 
@@ -30,13 +31,15 @@ function where(f) {
   if (f.molde) { cond.push('p.molde = ?'); args.push(f.molde); }
   if (f.desde) { cond.push('l.production_date >= ?'); args.push(f.desde); }
   if (f.hasta) { cond.push('l.production_date <= ?'); args.push(f.hasta); }
+  // Orden de producción: basta con escribir parte, p. ej. «7781» encuentra «OP-7781».
+  if (f.op) { cond.push('UPPER(l.production_order) LIKE ?'); args.push(`%${f.op}%`); }
   return { sql: cond.join(' AND '), args };
 }
 
 async function lotesFiltrados(db, f) {
   const w = where(f);
   return db.prepare(`
-    SELECT l.id, l.lot_number, l.production_date, l.status, p.id AS product_id, p.code AS product_code,
+    SELECT l.id, l.lot_number, l.production_order, l.production_date, l.status, p.id AS product_id, p.code AS product_code,
       p.name AS product_name, p.molde, c.number AS certificate_number,
       (SELECT COUNT(*) FROM measurements m JOIN samples s ON s.id = m.sample_id WHERE s.lot_id = l.id) AS lecturas,
       (SELECT COUNT(*) FROM measurements m JOIN samples s ON s.id = m.sample_id
@@ -129,8 +132,8 @@ function csvLotes(lotes) {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ['lote', 'fecha_produccion', 'producto', 'nombre', 'molde', 'lecturas', 'lecturas_fuera', 'estado', 'certificado'];
-  const rows = lotes.map((l) => [l.lot_number, l.production_date, l.product_code, l.product_name, l.molde, l.lecturas, l.lecturas_fuera, l.status, l.certificate_number]);
+  const head = ['lote', 'orden_produccion', 'fecha_produccion', 'producto', 'nombre', 'molde', 'lecturas', 'lecturas_fuera', 'estado', 'certificado'];
+  const rows = lotes.map((l) => [l.lot_number, l.production_order, l.production_date, l.product_code, l.product_name, l.molde, l.lecturas, l.lecturas_fuera, l.status, l.certificate_number]);
   // BOM para que Excel abra bien las tildes; separador ; por configuración regional de Colombia.
   return '﻿' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n') + '\r\n';
 }
