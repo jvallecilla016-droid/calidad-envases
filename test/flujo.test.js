@@ -38,7 +38,7 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   assert.strictEqual(specs.length, 6);
 
   // El inspector crea el lote con el número que digita la planta
-  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', production_order: ' op-7781 ', injection_cycle: '32,5', operator_id: '482', released_qty: '1.200', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
+  let r = await insp.post('/lotes', { lot_number: 'L-2611-045', production_order: ' op-7781 ', injection_cycle: '32,5', operator_id: '482', product_id: prod.id, production_date: '2026-11-23', shift: '2', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
   assert.strictEqual(r.status, 302);
   const lotId = Number(r.headers.get('location').split('/').pop());
   r = await insp.post('/lotes', { lot_number: 'l-2611-045', product_id: prod.id, production_date: '2026-11-23', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' });
@@ -51,7 +51,7 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   assert.strictEqual((await db.prepare('SELECT production_order FROM lots WHERE id = ?').get(lotId)).production_order, 'OP-7781');
   assert.strictEqual((await db.prepare('SELECT injection_cycle FROM lots WHERE id = ?').get(lotId)).injection_cycle, '32.5');
   assert.match(await (await insp.get(`/lotes/${lotId}`)).text(), /32,5 s/);
-  assert.deepStrictEqual({ ...(await db.prepare('SELECT operator_id, released_qty FROM lots WHERE id = ?').get(lotId)) }, { operator_id: '482', released_qty: 1200 });
+  assert.deepStrictEqual({ ...(await db.prepare('SELECT operator_id, released_qty FROM lots WHERE id = ?').get(lotId)) }, { operator_id: '482', released_qty: null });
   assert.strictEqual((await insp.post('/lotes', { lot_number: 'X-OP', operator_id: '12345', product_id: prod.id, production_date: '2026-11-23', color: 'Blanco', material: 'PEAD virgen', lid_color: 'Azul', lid_material: 'PEAD virgen' })).status, 400);
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('OP-7781'));
   assert.ok((await (await insp.get('/?q=7781')).text()).includes('L-2611-045'));
@@ -157,9 +157,14 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   await insp.post(`/lotes/${lotId}/muestras/${ev.samples[1].id}`, form({ [`m_${specs.find((s) => !s.points).id}_X`]: '9999' }));
   assert.strictEqual((await evaluateLot(db, lotId)).measurementsOk, false);
   await insp.post(`/lotes/${lotId}/muestras/${ev.samples[1].id}`, form());
-  await insp.post(`/lotes/${lotId}/liberar`, { decision_notes: 'Liberado para despacho' });
+  // Cant. liberada se registra al aprobar
+  await insp.post(`/lotes/${lotId}/liberar`, { decision_notes: 'Liberado para despacho', released_qty: 'mil' });
+  assert.strictEqual((await evaluateLot(db, lotId)).lot.status, 'en_proceso');
+  await insp.post(`/lotes/${lotId}/liberar`, { decision_notes: 'Liberado para despacho', released_qty: '1.150' });
   ev = await evaluateLot(db, lotId);
   assert.strictEqual(ev.lot.status, 'liberado');
+  assert.strictEqual(Number(ev.lot.released_qty), 1150);
+  assert.strictEqual(JSON.parse((await db.prepare('SELECT snapshot FROM certificates WHERE lot_id = ?').get(lotId)).snapshot).lot.released_qty, 1150);
   const year = new Date().getFullYear();
   assert.strictEqual(ev.lot.certificate_number, `CL-${year}-0001`);
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Imprimir certificado'));

@@ -178,7 +178,7 @@ function createApp(db) {
     if (!error) error = extrasError(f);
     if (error) return res.status(400).render('lot_new', { title: 'Nuevo lote', products, form: f, error, ...lists });
     const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, injection_cycle, operator_id, released_qty, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), cleanOperator(f.operator_id), cleanQty(f.released_qty), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), cleanOperator(f.operator_id), null, Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
       f.quantity ? Number(f.quantity) : null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
     await audit(req, 'crear_lote', lotNumber);
     flash(req, 'ok', `Lote ${lotNumber} creado. Registra las muestras y las pruebas.`);
@@ -213,8 +213,8 @@ function createApp(db) {
       flash(req, 'error', extrasError(req.body));
     } else {
       const b = req.body;
-      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ?, injection_cycle = ?, operator_id = ?, released_qty = ? WHERE id = ?')
-        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), cleanCycle(b.injection_cycle), cleanOperator(b.operator_id), cleanQty(b.released_qty), lot.id);
+      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ?, injection_cycle = ?, operator_id = ? WHERE id = ?')
+        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), cleanCycle(b.injection_cycle), cleanOperator(b.operator_id), lot.id);
       await audit(req, 'cambiar_color_material', `${lot.lot_number}: cuñete ${cleanColor(b.color)}, ${b.material}; tapa ${cleanColor(b.lid_color)}, ${b.lid_material}`);
       flash(req, 'ok', 'Datos del lote guardados');
     }
@@ -384,6 +384,12 @@ function createApp(db) {
   // y le llega al jefe de calidad en Certificados para su visto bueno.
   app.post('/lotes/:id/liberar', auth, loadLot, async (req, res) => {
     try {
+      // Cant. liberada se registra al aprobar el lote (pedido de Camilo, 2026-12-07).
+      if (String(req.body.released_qty || '').trim()) {
+        const qty = cleanQty(req.body.released_qty);
+        if (qty === null) throw new Error('La cantidad liberada debe ser un número de unidades, por ejemplo 1200');
+        if (['en_proceso', 'en_revision'].includes(req.ev.lot.status)) await db.prepare('UPDATE lots SET released_qty = ? WHERE id = ?').run(qty, req.ev.lot.id);
+      }
       const number = await releaseLot(db, req.ev.lot.id, req.session.user, (req.body.decision_notes || '').trim());
       flash(req, 'ok', `Certificado ${number} emitido. Imprímelo y entrégalo; el jefe de calidad lo verá para su visto bueno.`);
     } catch (e) {
