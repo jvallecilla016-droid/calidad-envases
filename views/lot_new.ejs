@@ -5,6 +5,10 @@
   <label>Número de lote * <input name="lot_number" value="<%= form.lot_number || '' %>" required placeholder="Digite el lote tal como aparece en producción"></label>
   <label>Orden de producción <input name="production_order" value="<%= form.production_order || '' %>" maxlength="40" placeholder="Ej.: OP-1234"></label>
   <label>Ciclo de inyección (segundos) <input name="injection_cycle" value="<%= form.injection_cycle || '' %>" inputmode="decimal" maxlength="10" placeholder="Ej.: 32,5"></label>
+  <div class="row">
+    <label>ID operario <input name="operator_id" value="<%= form.operator_id || '' %>" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" placeholder="3 últimos de la cédula"></label>
+    <label>Cant. liberada <input name="released_qty" value="<%= form.released_qty ?? '' %>" inputmode="numeric" maxlength="9" placeholder="Unidades"></label>
+  </div>
   <label>Producto *
     <select name="product_id" required>
       <option value="">Seleccione…</option>

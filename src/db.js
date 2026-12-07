@@ -528,6 +528,11 @@ const MIGRATIONS = [
   async (db) => {
     await addColumn(db, 'lots', 'injection_cycle', 'TEXT');
   },
+  // 19. ID del operario (3 últimos dígitos de la cédula) y cantidad liberada (pedido de Camilo, 2026-12-07). Opcionales.
+  async (db) => {
+    await addColumn(db, 'lots', 'operator_id', 'TEXT');
+    await addColumn(db, 'lots', 'released_qty', 'INTEGER');
+  },
 ];
 MIGRATIONS[16].fkOff = true;
 

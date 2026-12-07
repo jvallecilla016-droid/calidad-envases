@@ -145,6 +145,14 @@ function createApp(db) {
   const cleanColor = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const cleanOrder = (v) => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 40) || null;
   // Ciclo de inyección en segundos; acepta coma decimal. Vacío o inválido queda sin dato.
+  // ID operario: últimos 3 dígitos de la cédula. Cant. liberada: unidades enteras.
+  const cleanOperator = (v) => (/^\d{3}$/.test(String(v || '').trim()) ? String(v).trim() : null);
+  const cleanQty = (v) => { const t = String(v || '').replace(/[.\s]/g, ''); return /^\d{1,7}$/.test(t) ? Number(t) : null; };
+  const extrasError = (f) => {
+    if (String(f.operator_id || '').trim() && !cleanOperator(f.operator_id)) return 'El ID operario son los 3 últimos dígitos de la cédula, por ejemplo 482';
+    if (String(f.released_qty || '').trim() && cleanQty(f.released_qty) === null) return 'La cantidad liberada debe ser un número de unidades, por ejemplo 1200';
+    return null;
+  };
   const cleanCycle = (v) => {
     const n = Number(String(v || '').trim().replace(',', '.'));
     return String(v || '').trim() && Number.isFinite(n) && n > 0 && n < 10000 ? String(Math.round(n * 100) / 100) : null;
@@ -167,9 +175,10 @@ function createApp(db) {
     if (!error && (!cleanColor(f.color) || !cleanColor(f.lid_color))) error = 'Escribe el color del cuñete o galón y el de la tapa';
     if (!error && (!lists.materials.includes(f.material) || !lists.materials.includes(f.lid_material))) error = 'Selecciona el material del cuñete o galón y el de la tapa';
     if (!error && String(f.injection_cycle || '').trim() && !cleanCycle(f.injection_cycle)) error = 'El ciclo de inyección debe ser un número de segundos, por ejemplo 32,5';
+    if (!error) error = extrasError(f);
     if (error) return res.status(400).render('lot_new', { title: 'Nuevo lote', products, form: f, error, ...lists });
-    const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, injection_cycle, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
+    const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, injection_cycle, operator_id, released_qty, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), cleanOperator(f.operator_id), cleanQty(f.released_qty), Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
       f.quantity ? Number(f.quantity) : null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
     await audit(req, 'crear_lote', lotNumber);
     flash(req, 'ok', `Lote ${lotNumber} creado. Registra las muestras y las pruebas.`);
@@ -200,10 +209,12 @@ function createApp(db) {
     if (!['en_proceso', 'en_revision'].includes(lot.status)) flash(req, 'error', 'El lote ya tiene decisión; no se puede modificar.');
     else if (!cleanColor(req.body.color) || !cleanColor(req.body.lid_color) || !lists.materials.includes(req.body.material) || !lists.materials.includes(req.body.lid_material)) {
       flash(req, 'error', 'Escribe los colores y selecciona los materiales del cuñete o galón y de la tapa');
+    } else if (extrasError(req.body)) {
+      flash(req, 'error', extrasError(req.body));
     } else {
       const b = req.body;
-      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ?, injection_cycle = ? WHERE id = ?')
-        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), cleanCycle(b.injection_cycle), lot.id);
+      await db.prepare('UPDATE lots SET color = ?, material = ?, lid_color = ?, lid_material = ?, production_order = ?, injection_cycle = ?, operator_id = ?, released_qty = ? WHERE id = ?')
+        .run(cleanColor(b.color), b.material, cleanColor(b.lid_color), b.lid_material, cleanOrder(b.production_order), cleanCycle(b.injection_cycle), cleanOperator(b.operator_id), cleanQty(b.released_qty), lot.id);
       await audit(req, 'cambiar_color_material', `${lot.lot_number}: cuñete ${cleanColor(b.color)}, ${b.material}; tapa ${cleanColor(b.lid_color)}, ${b.lid_material}`);
       flash(req, 'ok', 'Datos del lote guardados');
     }
