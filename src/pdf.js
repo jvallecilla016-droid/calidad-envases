@@ -37,6 +37,8 @@ function certificatePdf(snap, stream, photos = []) {
     ['Lote de producción', lot.lot_number],
     ['Orden de producción', lot.production_order || '—'],
     ['Ciclo de inyección', lot.injection_cycle ? `${String(lot.injection_cycle).replace('.', ',')} s` : '—'],
+    ['ID operario', lot.operator_id || '—'],
+    ['Cant. liberada', lot.released_qty != null ? `${Number(lot.released_qty).toLocaleString('es-CO')} unidades` : '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],
@@ -257,6 +259,8 @@ function lotReportPdf(ev, photos, stream) {
   const info = [
     ['Orden de producción', lot.production_order || '—'],
     ['Ciclo de inyección', lot.injection_cycle ? `${String(lot.injection_cycle).replace('.', ',')} s` : '—'],
+    ['ID operario', lot.operator_id || '—'],
+    ['Cant. liberada', lot.released_qty != null ? `${Number(lot.released_qty).toLocaleString('es-CO')} unidades` : '—'],
     ['Producto', `${lot.product_name} (${lot.product_code})`],
     ['Tipo de molde', lot.molde],
     ['Fecha de producción', lot.production_date],

@@ -10,10 +10,14 @@
     <p class="muted">Color: <strong><%= l.color || 'sin definir' %></strong> · Material: <strong><%= l.material || 'sin definir' %></strong></p>
     <% } %>
     <% if (l.status === 'en_proceso' || l.status === 'en_revision') { %>
-    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar orden, ciclo, color o material' : 'Definir orden, ciclo, color y material' %></summary>
+    <details class="lot-data"><summary><%= l.color && l.material && l.lid_color && l.lid_material ? 'Cambiar datos del lote' : 'Completar datos del lote' %></summary>
       <form method="post" action="/lotes/<%= l.id %>/datos" class="card narrow">
         <label>Orden de producción <input name="production_order" value="<%= l.production_order || '' %>" maxlength="40" placeholder="Ej.: OP-1234"></label>
         <label>Ciclo de inyección (segundos) <input name="injection_cycle" value="<%= l.injection_cycle || '' %>" inputmode="decimal" maxlength="10" placeholder="Ej.: 32,5"></label>
+        <div class="row">
+          <label>ID operario <input name="operator_id" value="<%= l.operator_id || '' %>" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" placeholder="3 últimos de la cédula"></label>
+          <label>Cant. liberada <input name="released_qty" value="<%= l.released_qty ?? '' %>" inputmode="numeric" maxlength="9" placeholder="Unidades"></label>
+        </div>
         <%- include('partials/piezas', { d: l }) %>
         <button class="btn small">Guardar</button>
       </form>
@@ -32,6 +36,8 @@
     <dl>
       <dt>Orden de producción</dt><dd><%= l.production_order || '—' %></dd>
       <dt>Ciclo de inyección</dt><dd><%= l.injection_cycle ? String(l.injection_cycle).replace('.', ',') + ' s' : '—' %></dd>
+      <dt>ID operario</dt><dd><%= l.operator_id || '—' %></dd>
+      <dt>Cant. liberada</dt><dd><%= l.released_qty != null ? Number(l.released_qty).toLocaleString('es-CO') + ' unidades' : '—' %></dd>
       <dt>Fecha producción</dt><dd><%= l.production_date %></dd>
       <dt>Turno / máquina</dt><dd><%= [l.shift, l.machine].filter(Boolean).join(' / ') || '—' %></dd>
       <dt>Cantidad</dt><dd><%= l.quantity || '—' %></dd>
