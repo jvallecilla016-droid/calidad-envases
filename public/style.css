@@ -181,3 +181,8 @@ fieldset.piezas { border: 1px solid var(--line); border-radius: 8px; padding: 8p
 .btn.danger.wide { background:var(--bad); border-color:var(--bad); color:#fff; }
 strong.ok { color:var(--ok); } strong.bad { color:var(--bad); }
 @media (max-width: 700px) { .decision { grid-template-columns:1fr; } }
+/* Foto: tomar con la cámara o elegir de la galería o archivos */
+.photo-pick { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+.photo-pick .btn { display:flex; align-items:center; justify-content:center; text-align:center; margin:0; }
+.sr-file { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+#photo-form p.label { margin:0 0 6px; font-weight:600; }

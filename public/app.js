@@ -130,15 +130,19 @@ document.querySelectorAll('form[data-confirm]').forEach((f) => {
 (function () {
   const form = document.getElementById('photo-form');
   if (!form) return;
-  const file = document.getElementById('photo-file');
+  // Dos entradas: cámara y galería o archivos del celular. Las dos usan el mismo proceso.
+  const inputs = [document.getElementById('photo-cam'), document.getElementById('photo-file')].filter(Boolean);
+  const name = document.getElementById('photo-name');
   const data = document.getElementById('photo-data');
   const preview = document.getElementById('photo-preview');
   const btn = document.getElementById('photo-btn');
   let ready = null;
-  file.addEventListener('change', () => {
+  inputs.forEach((file) => file.addEventListener('change', () => {
     data.value = '';
     const f = file.files && file.files[0];
     if (!f) return;
+    inputs.forEach((o) => { if (o !== file) o.value = ''; });
+    if (name) { name.textContent = f.name; name.hidden = false; }
     btn.disabled = true; btn.textContent = 'Preparando foto…';
     const url = URL.createObjectURL(f);
     const img = new Image();
@@ -158,10 +162,15 @@ document.querySelectorAll('form[data-confirm]').forEach((f) => {
       img.onerror = () => { btn.disabled = false; btn.textContent = 'Guardar foto'; window.alert('No se pudo leer la imagen. Intenta con otra foto.'); resolve(); };
     });
     img.src = url;
-  });
+  }));
   form.addEventListener('submit', (e) => {
-    if (!data.value) { e.preventDefault(); if (ready) ready.then(() => { if (data.value) form.requestSubmit(); }); return; }
-    file.disabled = true; // el archivo original no se envía, solo la versión reducida
+    if (!data.value) {
+      e.preventDefault();
+      if (ready) ready.then(() => { if (data.value) form.requestSubmit(); });
+      else window.alert('Primero toma una foto o elígela de la galería.');
+      return;
+    }
+    inputs.forEach((o) => { o.disabled = true; }); // el archivo original no se envía, solo la versión reducida
     btn.disabled = true; btn.textContent = 'Enviando…';
   });
 })();

@@ -228,7 +228,14 @@
   <% } else { %><p class="muted">Sin fotos.</p><% } %>
   <% if (l.status !== 'liberado') { %>
   <form method="post" action="/lotes/<%= l.id %>/fotos" class="card narrow" id="photo-form">
-    <label>Foto <input type="file" accept="image/*" capture="environment" id="photo-file" required></label>
+    <p class="label">Foto</p>
+    <div class="photo-pick">
+      <label class="btn" for="photo-cam">📷 Tomar foto</label>
+      <label class="btn" for="photo-file">🖼️ Galería o archivos</label>
+    </div>
+    <input type="file" accept="image/*" capture="environment" id="photo-cam" class="sr-file">
+    <input type="file" accept="image/*" id="photo-file" class="sr-file">
+    <p class="muted" id="photo-name" hidden></p>
     <img id="photo-preview" alt="" hidden>
     <label>Observación de la foto (opcional) <textarea name="caption" rows="4" maxlength="1500" placeholder="Ej.: envase 3 roto en la base después de la segunda caída; la grieta mide 2 cm"></textarea></label>
     <input type="hidden" name="photo" id="photo-data">
