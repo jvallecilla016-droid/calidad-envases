@@ -21,9 +21,9 @@
     </details>
     <% } %>
   </div>
-  <a class="btn" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>" target="_blank">Informe del lote (PDF)</a>
+  <span class="pdf-pair"><a class="btn" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>" target="_blank">Informe del lote (PDF)</a><a class="btn dl" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>&descargar=1" download title="Descargar informe">⬇ Descargar</a></span>
   <% if (l.certificate_number) { %>
-    <a class="btn primary" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>" target="_blank">Certificado <%= l.certificate_number %> (PDF)</a>
+    <span class="pdf-pair"><a class="btn primary" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>" target="_blank">Certificado <%= l.certificate_number %> (PDF)</a><a class="btn primary dl" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>&descargar=1" download title="Descargar certificado">⬇ Descargar</a></span>
   <% } %>
 </div>
 
@@ -204,9 +204,11 @@
   <% } else if (l.status === 'liberado') { %>
     <p><strong class="ok">Lote aprobado</strong> con el certificado <strong><%= l.certificate_number %></strong>.</p>
     <a class="btn primary" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>" target="_blank">Imprimir certificado</a>
+    <a class="btn" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>&descargar=1" download>⬇ Descargar certificado</a>
   <% } else { %>
     <p><strong class="bad">Lote no aprobado.</strong> Motivo: <%= l.decision_notes %></p>
     <a class="btn primary" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>" target="_blank">Informe de lote no aprobado (PDF)</a>
+    <a class="btn" href="/lotes/<%= l.id %>/informe.pdf?v=<%= v %>&f=<%= photos.length %>&descargar=1" download>⬇ Descargar informe</a>
   <% } %>
 </section>
 
