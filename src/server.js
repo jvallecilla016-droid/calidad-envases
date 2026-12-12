@@ -448,12 +448,14 @@ function createApp(db) {
   });
   const photosWithData = (lotId) => db.prepare(`SELECT ph.mime, ph.data, ph.caption, ph.created_at, u.full_name AS taken_by_name
       FROM lot_photos ph LEFT JOIN users u ON u.id = ph.taken_by WHERE ph.lot_id = ? ORDER BY ph.id`).all(lotId);
+  // ?descargar=1 baja el PDF al celular (todos los perfiles); sin él se abre para ver o imprimir.
+  const disposition = (req) => (req.query.descargar === '1' ? 'attachment' : 'inline');
   // Informe del lote en cualquier estado: hallazgos, mediciones, pruebas y fotos (si se rechazó, también el motivo).
   app.get('/lotes/:id/informe.pdf', auth, loadLot, async (req, res) => {
     const photos = await photosWithData(req.ev.lot.id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Cache-Control', 'no-store, max-age=0');
-    res.setHeader('Content-Disposition', `inline; filename="Informe-${req.ev.lot.lot_number}.pdf"`);
+    res.setHeader('Content-Disposition', `${disposition(req)}; filename="Informe-${req.ev.lot.lot_number.replace(/[^\w.-]/g, '_')}.pdf"`);
     lotReportPdf(req.ev, photos, res);
   });
 
@@ -483,7 +485,7 @@ function createApp(db) {
     res.setHeader('Content-Type', 'application/pdf');
     // El PDF se arma con el formato vigente cada vez: que el celular no muestre una copia vieja.
     res.setHeader('Cache-Control', 'no-store, max-age=0');
-    res.setHeader('Content-Disposition', `inline; filename="${c.number}.pdf"`);
+    res.setHeader('Content-Disposition', `${disposition(req)}; filename="${c.number}.pdf"`);
     certificatePdf(JSON.parse(c.snapshot), res, await photosWithData(c.lot_id));
   });
 

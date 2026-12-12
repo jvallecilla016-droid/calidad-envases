@@ -186,3 +186,9 @@ strong.ok { color:var(--ok); } strong.bad { color:var(--bad); }
 .photo-pick .btn { display:flex; align-items:center; justify-content:center; text-align:center; margin:0; }
 .sr-file { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 #photo-form p.label { margin:0 0 6px; font-weight:600; }
+/* Ver PDF + flecha de descarga juntos */
+.pdf-pair { display:inline-grid; grid-template-columns:auto auto; gap:6px; }
+.pdf-pair .btn { margin:0; width:auto; display:flex; align-items:center; justify-content:center; }
+.pdf-pair .btn.dl { white-space:nowrap; }
+@media (max-width: 700px) { .pdf-pair { display:grid; grid-template-columns:1fr auto; width:100%; } .head .pdf-pair .btn { width:auto; } }
+td.nowrap { white-space:nowrap; }

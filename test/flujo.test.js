@@ -168,6 +168,16 @@ test('flujo completo: lote, muestras, pruebas, aprobación y certificado', async
   const year = new Date().getFullYear();
   assert.strictEqual(ev.lot.certificate_number, `CL-${year}-0001`);
   assert.ok((await (await insp.get(`/lotes/${lotId}`)).text()).includes('Imprimir certificado'));
+  // Todos los perfiles descargan el certificado y el informe
+  for (const c of [insp, analista, jefe]) {
+    for (const url of [`/certificados/CL-${year}-0001.pdf?descargar=1`, `/lotes/${lotId}/informe.pdf?descargar=1`]) {
+      const r = await c.get(url);
+      assert.strictEqual(r.status, 200);
+      assert.match(r.headers.get('content-disposition'), /^attachment; filename=/);
+    }
+  }
+  assert.match((await insp.get(`/certificados/CL-${year}-0001.pdf`)).headers.get('content-disposition'), /^inline/);
+  assert.match(await (await insp.get(`/lotes/${lotId}`)).text(), /descargar=1/);
 
   // Le llega al jefe para su visto bueno; solo un jefe puede darlo
   assert.ok((await (await jefe.get('/')).text()).includes('esperando tu visto bueno'));
