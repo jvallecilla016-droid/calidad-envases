@@ -179,7 +179,7 @@ function createApp(db) {
     if (error) return res.status(400).render('lot_new', { title: 'Nuevo lote', products, form: f, error, ...lists });
     const r = await db.prepare(`INSERT INTO lots (lot_number, production_order, injection_cycle, operator_id, released_qty, product_id, production_date, shift, machine, quantity, notes, color, material, lid_color, lid_material, created_by)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(lotNumber, cleanOrder(f.production_order), cleanCycle(f.injection_cycle), cleanOperator(f.operator_id), null, Number(f.product_id), f.production_date, f.shift || null, f.machine || null,
-      f.quantity ? Number(f.quantity) : null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
+      null, f.notes || null, cleanColor(f.color), f.material, cleanColor(f.lid_color), f.lid_material, req.session.user.id);
     await audit(req, 'crear_lote', lotNumber);
     flash(req, 'ok', `Lote ${lotNumber} creado. Registra las muestras y las pruebas.`);
     res.redirect(`/lotes/${r.lastInsertRowid}`);

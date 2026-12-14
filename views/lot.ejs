@@ -37,7 +37,6 @@
       <dt>Cant. liberada</dt><dd><%= l.released_qty != null ? Number(l.released_qty).toLocaleString('es-CO') + ' unidades' : '—' %></dd>
       <dt>Fecha producción</dt><dd><%= l.production_date %></dd>
       <dt>Turno / máquina</dt><dd><%= [l.shift, l.machine].filter(Boolean).join(' / ') || '—' %></dd>
-      <dt>Cantidad</dt><dd><%= l.quantity || '—' %></dd>
       <dt>Creado por</dt><dd><%= l.created_by_name %> · <%= l.created_at %></dd>
       <% if (l.submitted_by_name) { %><dt>Revisó</dt><dd><%= l.submitted_by_name %> · <%= l.submitted_at %></dd><% } %>
       <% if (l.decided_by_name) { %><dt><%= l.status === 'liberado' ? 'Aprobó' : 'No aprobó' %></dt><dd><%= l.decided_by_name %> · <%= l.decided_at %></dd><% } %>
