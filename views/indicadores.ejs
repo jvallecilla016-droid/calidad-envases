@@ -8,14 +8,14 @@
   const maxSem = Math.max(1, ...ind.porSemana.map((s) => s.total));
   const maxPunto = Math.max(0, ...ind.porPunto.map((x) => x.fuera));
   const maxCar = Math.max(1, ...ind.porCaracteristica.map((x) => x.fuera));
-  const filtrado = f.producto || f.molde || f.desde || f.hasta || f.op;
+  const filtrado = f.producto || f.molde || f.desde || f.hasta || f.op || f.estado;
 %>
 <div class="head">
   <h1>Indicadores de calidad</h1>
   <a class="btn" href="/indicadores/lotes.csv<%= qs ? '?' + qs : '' %>">Descargar lotes (CSV)</a>
 </div>
 <% if (r.lotes) { %>
-<p class="lede">De <strong><%= n(r.lotes) %></strong> lotes registrados<%= filtrado ? ' con estos filtros' : '' %>, se liberaron <strong><%= n(r.liberados) %></strong> y se rechazaron <strong><%= n(r.rechazados) %></strong>. El cumplimiento de los lotes ya decididos es <strong><%= p(r.cumplimiento) %></strong>.</p>
+<p class="lede">De <strong><%= n(r.lotes) %></strong> lotes registrados<%= filtrado ? ' con estos filtros' : '' %>, se aprobaron <strong><%= n(r.liberados) %></strong>, <strong><%= n(r.en_revision) %></strong> están en revisión y <strong><%= n(r.rechazados) %></strong> no se aprobaron. El cumplimiento es <strong><%= p(r.cumplimiento) %></strong>.</p>
 <% } %>
 
 <form method="get" action="/indicadores" class="filters card">
@@ -35,6 +35,12 @@
     <input id="f-op" name="op" value="<%= f.op %>" list="ops" maxlength="40" placeholder="Todas">
     <datalist id="ops"><% for (const o of ops) { %><option value="<%= o %>"><% } %></datalist>
   </label>
+  <label for="f-estado">Estado
+    <select id="f-estado" name="estado">
+      <option value="">Todos</option>
+      <% for (const [k, t] of [['liberado', 'Aprobado'], ['en_revision', 'En revisión'], ['rechazado', 'No aprobado'], ['en_proceso', 'En proceso']]) { %><option value="<%= k %>" <%= f.estado === k ? 'selected' : '' %>><%= t %></option><% } %>
+    </select>
+  </label>
   <label for="f-desde">Producido desde <input type="date" id="f-desde" name="desde" value="<%= f.desde %>"></label>
   <label for="f-hasta">Hasta <input type="date" id="f-hasta" name="hasta" value="<%= f.hasta %>"></label>
   <div class="actions">
@@ -48,19 +54,20 @@
 <% } else { %>
 
 <div class="kpis">
-  <div class="kpi"><span class="k">Lotes</span><span class="v"><%= n(r.lotes) %></span><span class="s"><%= n(r.en_proceso) %> en proceso · <%= n(r.en_revision) %> en revisión</span></div>
-  <div class="kpi"><span class="k">Liberados</span><span class="v ok"><%= n(r.liberados) %></span><span class="s">con certificado emitido</span></div>
-  <div class="kpi"><span class="k">Rechazados</span><span class="v bad"><%= n(r.rechazados) %></span><span class="s">por medición o prueba</span></div>
-  <div class="kpi"><span class="k">Cumplimiento</span><span class="v"><%= p(r.cumplimiento) %></span><span class="s">liberados ÷ (liberados + rechazados)</span></div>
+  <div class="kpi"><span class="k">Lotes</span><span class="v"><%= n(r.lotes) %></span><span class="s"><%= n(r.en_proceso) %> en proceso</span></div>
+  <div class="kpi"><span class="k">Aprobados</span><span class="v ok"><%= n(r.liberados) %></span><span class="s">con certificado emitido</span></div>
+  <div class="kpi"><span class="k">En revisión</span><span class="v rev"><%= n(r.en_revision) %></span><span class="s">producto retenido</span></div>
+  <div class="kpi"><span class="k">No aprobados</span><span class="v bad"><%= n(r.rechazados) %></span><span class="s">por medición o prueba</span></div>
+  <div class="kpi"><span class="k">Cumplimiento</span><span class="v"><%= p(r.cumplimiento) %></span><span class="s">aprobados ÷ (aprobados + en revisión + no aprobados)</span></div>
   <div class="kpi"><span class="k">Lecturas fuera de LIC–LSC</span><span class="v <%= r.lecturas_fuera ? 'bad' : '' %>"><%= n(r.lecturas_fuera) %></span><span class="s">de <%= n(r.lecturas) %> lecturas</span></div>
 </div>
 
 <section class="card">
   <h2>Lotes por semana de producción</h2>
-  <ul class="legend"><li><span class="sw liberado"></span>Liberado</li><li><span class="sw rechazado"></span>Rechazado</li><li><span class="sw en_revision"></span>En revisión</li><li><span class="sw en_proceso"></span>En proceso</li></ul>
+  <ul class="legend"><li><span class="sw liberado"></span>Aprobado</li><li><span class="sw en_revision"></span>En revisión</li><li><span class="sw rechazado"></span>No aprobado</li><li><span class="sw en_proceso"></span>En proceso</li></ul>
   <div class="cols" role="img" aria-label="Lotes por semana de producción según estado">
     <% for (const s of ind.porSemana) { %>
-      <div class="col" title="Semana del <%= corta(s.semana) %>: <%= s.liberado %> liberados, <%= s.rechazado %> rechazados, <%= s.en_revision %> en revisión, <%= s.en_proceso %> en proceso">
+      <div class="col" title="Semana del <%= corta(s.semana) %>: <%= s.liberado %> aprobados, <%= s.en_revision %> en revisión, <%= s.rechazado %> no aprobados, <%= s.en_proceso %> en proceso">
         <span class="tot"><%= s.total %></span>
         <div class="stack" style="height: <%= (s.total / maxSem * 100).toFixed(1) %>%">
           <% for (const e of ['en_proceso', 'en_revision', 'rechazado', 'liberado']) { if (s[e]) { %><i class="seg <%= e %>" style="flex-grow: <%= s[e] %>"></i><% } } %>
@@ -75,13 +82,13 @@
 <div class="two">
   <section class="card">
     <h2>Cumplimiento por producto</h2>
-    <p class="note">Lotes liberados sobre lotes decididos. En rojo, los productos por debajo de 80 %.</p>
+    <p class="note">Lotes aprobados sobre lotes aprobados, en revisión y no aprobados. En rojo, los productos por debajo de 80 %.</p>
     <div class="hbars">
       <% for (const pr of ind.porProducto) { %>
         <div class="hrow" title="<%= pr.codigo %> · <%= pr.nombre %> · <%= pr.molde %>">
           <span class="hl"><%= pr.codigo %></span>
           <span class="track"><i class="<%= pr.cumplimiento !== null && pr.cumplimiento < 80 ? 'low' : '' %>" style="width: <%= pr.cumplimiento ?? 0 %>%"></i></span>
-          <span class="hv"><%= p(pr.cumplimiento) %> <small class="muted">(<%= pr.liberados %>/<%= pr.decididos %>)</small></span>
+          <span class="hv"><%= p(pr.cumplimiento) %> <small class="muted">(<%= pr.liberados %>/<%= pr.decididos %><%= pr.en_revision ? ' · ' + pr.en_revision + ' en rev.' : '' %>)</small></span>
         </div>
       <% } %>
     </div>

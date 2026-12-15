@@ -361,10 +361,20 @@ test('evidencia fotográfica en lote rechazado', async (t) => {
   for (let i = 0; i < 9; i++) await insp.post(`/lotes/${lot.id}/fotos`, { photo: 'data:image/png;base64,' + png });
   assert.strictEqual((await db.prepare('SELECT COUNT(*) AS n FROM lot_photos WHERE lot_id = ?').get(lot.id)).n, 10);
   await db.prepare('DELETE FROM lot_photos WHERE lot_id = ? AND caption IS NULL').run(lot.id);
+  // Cualquier perfil pone el lote en revisión, lo devuelve a proceso y se cuenta en indicadores
+  const estado = async () => (await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status;
+  assert.match(await (await insp.get(`/lotes/${lot.id}`)).text(), /Poner en revisión/);
+  await insp.post(`/lotes/${lot.id}/enviar`);
+  assert.strictEqual(await estado(), 'en_revision');
+  assert.strictEqual((await require('../src/indicadores').calcular(db, {})).resumen.en_revision, 1);
+  assert.match(await (await insp.get(`/lotes/${lot.id}`)).text(), /Devolver a proceso/);
+  await insp.post(`/lotes/${lot.id}/devolver`);
+  assert.strictEqual(await estado(), 'en_proceso');
+  await insp.post(`/lotes/${lot.id}/enviar`);
   // Cualquier persona de calidad marca «Lote no aprobado», con motivo obligatorio
   assert.match(await (await insp.get(`/lotes/${lot.id}`)).text(), /Lote no aprobado · generar informe/);
   await insp.post(`/lotes/${lot.id}/rechazar`, { decision_notes: '' });
-  assert.strictEqual((await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status, 'en_proceso');
+  assert.strictEqual((await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status, 'en_revision');
   await insp.post(`/lotes/${lot.id}/rechazar`, { decision_notes: 'Envases rotos' });
   assert.strictEqual((await db.prepare('SELECT status FROM lots WHERE id = ?').get(lot.id)).status, 'rechazado');
   const pdf = await jefe.get(`/lotes/${lot.id}/informe.pdf`);

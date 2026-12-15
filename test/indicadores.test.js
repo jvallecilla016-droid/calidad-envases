@@ -48,6 +48,18 @@ test('indicadores con lotes reales de la base de datos', async () => {
   assert.strictEqual((await calcular(db, { molde: 'Colada caliente' })).resumen.lotes, 1);
   assert.strictEqual((await calcular(db, { desde: '2026-11-10' })).resumen.lotes, 2);
   assert.strictEqual((await calcular(db, { hasta: '2026-11-02' })).resumen.lotes, 1);
+  assert.strictEqual((await calcular(db, { estado: 'rechazado' })).resumen.lotes, 2);
+  // En revisión cuenta en el cumplimiento como producto retenido
+  await lote(db, { num: 'A5', code: 'REF01-CF', fecha: '2026-11-12', estado: 'en_revision' });
+  const conRev = await calcular(db, {});
+  assert.strictEqual(conRev.resumen.en_revision, 1);
+  assert.strictEqual(conRev.resumen.cumplimiento, 25);
+  assert.deepStrictEqual((({ liberados, rechazados, en_revision, cumplimiento }) => ({ liberados, rechazados, en_revision, cumplimiento }))(conRev.porProducto.find((x) => x.codigo === 'REF01-CF')), { liberados: 1, rechazados: 1, en_revision: 1, cumplimiento: 33.3 });
+  assert.match(require('../src/indicadores').csvLotes(conRev.lotes), /;En revisión;/);
+  await db.exec("DELETE FROM test_results WHERE lot_id IN (SELECT id FROM lots WHERE lot_number = 'A5')");
+  await db.exec("DELETE FROM measurements WHERE sample_id IN (SELECT s.id FROM samples s JOIN lots l ON l.id = s.lot_id WHERE l.lot_number = 'A5')");
+  await db.exec("DELETE FROM samples WHERE lot_id IN (SELECT id FROM lots WHERE lot_number = 'A5')");
+  await db.exec("DELETE FROM lots WHERE lot_number = 'A5'");
   // Orden de producción: con parte del número basta
   await db.exec("UPDATE lots SET production_order = 'OP-7781' WHERE lot_number IN ('A1', 'A2')");
   await db.exec("UPDATE lots SET production_order = 'OP-7790' WHERE lot_number = 'A3'");
@@ -56,7 +68,7 @@ test('indicadores con lotes reales de la base de datos', async () => {
   assert.strictEqual((await calcular(db, { op: 'OP-9999' })).resumen.lotes, 0);
   const prod = (await db.prepare("SELECT id FROM products WHERE code = 'REF04-CF'").get()).id;
   assert.strictEqual((await calcular(db, { producto: String(prod) })).resumen.lecturas_fuera, 1);
-  assert.deepStrictEqual(normalizaFiltros({ producto: '1; DROP', molde: 'x', desde: 'ayer' }), { producto: null, molde: '', desde: '', hasta: '', op: '' });
+  assert.deepStrictEqual(normalizaFiltros({ producto: '1; DROP', molde: 'x', desde: 'ayer' }), { producto: null, molde: '', desde: '', hasta: '', op: '', estado: '' });
 
   const csv = csvLotes(ind.lotes);
   assert.ok(csv.startsWith('﻿lote;orden_produccion;fecha_produccion'));
