@@ -53,7 +53,7 @@ input.num { width:80px; } #specs input, #specs select { margin:0; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
 .kpi { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 2px; }
 .kpi .k { font-size: .8rem; color: var(--muted); } .kpi .v { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; } .kpi .s { font-size: .78rem; color: var(--muted); }
-.kpi .v.ok { color: var(--ok); } .kpi .v.bad { color: var(--bad); }
+.kpi .v.ok { color: var(--ok); } .kpi .v.rev { color: var(--blue2); } .kpi .v.bad { color: var(--bad); }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 14px; }
 .card h2 { margin: 0 0 6px; } .note { font-size: .8rem; color: var(--muted); margin: 0 0 10px; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 14px; padding: 0; margin: 0 0 10px; font-size: .8rem; color: var(--muted); }
@@ -173,7 +173,7 @@ fieldset.units { border: 0; padding: 0; margin: 0 0 6px; }
 .pick { margin: 2px 0 0; width: 100%; padding: 6px 2px; font-size: 14px; color: var(--muted); background: #f4f6f8; border: 1px solid var(--line); border-radius: 6px; text-align: center; }
 fieldset.piezas { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 4px; margin: 0 0 10px; } fieldset.piezas legend { font-weight: 600; padding: 0 6px; }
 /* Decisión final del lote: aprobado / no aprobado */
-.decision { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px; }
+.decision { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-bottom:10px; }
 .decision .card { margin:0; }
 .decision h3 { margin:0 0 8px; }
 .decision-ok { border-top:5px solid var(--ok); } .decision-ok h3 { color:var(--ok); }
@@ -192,3 +192,6 @@ strong.ok { color:var(--ok); } strong.bad { color:var(--bad); }
 .pdf-pair .btn.dl { white-space:nowrap; }
 @media (max-width: 700px) { .pdf-pair { display:grid; grid-template-columns:1fr auto; width:100%; } .head .pdf-pair .btn { width:auto; } }
 td.nowrap { white-space:nowrap; }
+/* Tercera opción de la decisión: poner el lote en revisión */
+.decision-rev { border-top:5px solid var(--blue2); margin-top:0; } .decision-rev h3 { margin:0 0 6px; color:var(--blue2); }
+.btn.rev { background:#e3edf8; border-color:var(--blue2); color:var(--blue2); font-weight:600; }

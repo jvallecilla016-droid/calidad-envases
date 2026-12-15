@@ -362,18 +362,16 @@ function createApp(db) {
   });
 
   // Flujo de aprobación
-  app.post('/lotes/:id/enviar', role('analista', 'jefe'), loadLot, editable, async (req, res) => {
-    if (!req.ev.complete) {
-      flash(req, 'error', 'Faltan mediciones o pruebas para enviar el lote a aprobación.');
-      return res.redirect(`/lotes/${req.ev.lot.id}`);
-    }
+  // «Poner en revisión»: cualquier perfil deja el lote retenido al final del proceso (pedido de Camilo, 2026-12-15).
+  // Mientras está en revisión no se editan muestras ni pruebas; desde ahí se aprueba, no se aprueba o se devuelve a proceso.
+  app.post('/lotes/:id/enviar', auth, loadLot, editable, async (req, res) => {
     await db.prepare(`UPDATE lots SET status = 'en_revision', submitted_by = ?, submitted_at = NOW() WHERE id = ?`)
       .run(req.session.user.id, req.ev.lot.id);
-    await audit(req, 'enviar_aprobacion', req.ev.lot.lot_number);
-    flash(req, 'ok', 'Lote enviado al jefe de calidad para aprobación');
+    await audit(req, 'poner_en_revision', req.ev.lot.lot_number);
+    flash(req, 'ok', 'Lote en revisión. Cuando se decida, márcalo como aprobado o no aprobado.');
     res.redirect(`/lotes/${req.ev.lot.id}`);
   });
-  app.post('/lotes/:id/devolver', role('analista', 'jefe'), loadLot, async (req, res) => {
+  app.post('/lotes/:id/devolver', auth, loadLot, async (req, res) => {
     if (req.ev.lot.status !== 'en_revision') return res.redirect(`/lotes/${req.ev.lot.id}`);
     await db.prepare(`UPDATE lots SET status = 'en_proceso', submitted_by = NULL, submitted_at = NULL WHERE id = ?`).run(req.ev.lot.id);
     await audit(req, 'devolver_lote', req.ev.lot.lot_number);

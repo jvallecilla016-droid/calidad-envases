@@ -38,7 +38,7 @@
       <dt>Fecha producción</dt><dd><%= l.production_date %></dd>
       <dt>Turno / máquina</dt><dd><%= [l.shift, l.machine].filter(Boolean).join(' / ') || '—' %></dd>
       <dt>Creado por</dt><dd><%= l.created_by_name %> · <%= l.created_at %></dd>
-      <% if (l.submitted_by_name) { %><dt>Revisó</dt><dd><%= l.submitted_by_name %> · <%= l.submitted_at %></dd><% } %>
+      <% if (l.submitted_by_name) { %><dt>Puso en revisión</dt><dd><%= l.submitted_by_name %> · <%= l.submitted_at %></dd><% } %>
       <% if (l.decided_by_name) { %><dt><%= l.status === 'liberado' ? 'Aprobó' : 'No aprobó' %></dt><dd><%= l.decided_by_name %> · <%= l.decided_at %></dd><% } %>
       <% if (l.decision_notes) { %><dt>Decisión</dt><dd><%= l.decision_notes %></dd><% } %>
       <% if (l.notes) { %><dt>Observaciones</dt><dd><%= l.notes %></dd><% } %>
@@ -180,7 +180,7 @@
 <section>
   <h2>3. Decisión del lote</h2>
   <% if (l.status === 'en_proceso' || l.status === 'en_revision') { %>
-    <p class="muted">Al terminar las muestras y pruebas, elige cómo queda el lote. La decisión sale en el documento.</p>
+    <p class="muted">Al terminar las muestras y pruebas, elige cómo queda el lote: aprobado, en revisión o no aprobado. La decisión sale en el documento y en los indicadores.</p>
     <div class="decision">
       <form method="post" action="/lotes/<%= l.id %>/liberar" class="card decision-ok">
         <h3>Lote aprobado</h3>
@@ -190,6 +190,17 @@
         <% if (!ev.conforme) { %><p class="muted">Se habilita cuando el lote tiene todas sus muestras y pruebas, y todo cumple. Revisa las observaciones de arriba.</p>
         <% } else { %><p class="muted">Recibe su consecutivo y queda listo para imprimir.</p><% } %>
       </form>
+      <div class="card decision-rev">
+        <% if (l.status === 'en_proceso') { %>
+        <h3>En revisión</h3>
+        <p class="muted">Deja el lote retenido mientras se revisa. Las muestras y pruebas quedan bloqueadas hasta que se apruebe, no se apruebe o se devuelva a proceso.</p>
+        <form method="post" action="/lotes/<%= l.id %>/enviar"><button class="btn rev wide">Poner en revisión</button></form>
+        <% } else { %>
+        <h3>Lote en revisión</h3>
+        <p class="muted">Lo puso en revisión <%= l.submitted_by_name || '—' %> · <%= l.submitted_at %>. Falta decidir si queda aprobado o no aprobado.</p>
+        <form method="post" action="/lotes/<%= l.id %>/devolver"><button class="btn wide">Devolver a proceso para corregir</button></form>
+        <% } %>
+      </div>
       <form method="post" action="/lotes/<%= l.id %>/rechazar" class="card decision-no">
         <h3>Lote no aprobado</h3>
         <label>Motivo * <input name="decision_notes" required maxlength="500"></label>
@@ -197,9 +208,6 @@
         <p class="muted">Antes, agrega las fotos de evidencia en la sección 4. Salen en el informe.</p>
       </form>
     </div>
-    <% if (l.status === 'en_revision' && role !== 'inspector') { %>
-      <form method="post" action="/lotes/<%= l.id %>/devolver" class="inline"><button class="btn small">Devolver a proceso para corregir</button></form>
-    <% } %>
   <% } else if (l.status === 'liberado') { %>
     <p><strong class="ok">Lote aprobado</strong> con el certificado <strong><%= l.certificate_number %></strong>.</p>
     <a class="btn primary" href="/certificados/<%= l.certificate_number %>.pdf?v=<%= v %>" target="_blank">Imprimir certificado</a>

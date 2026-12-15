@@ -21,6 +21,7 @@ function normalizaFiltros(q = {}) {
     desde: fecha(q.desde),
     hasta: fecha(q.hasta),
     op: String(q.op || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 40),
+    estado: ESTADOS.includes(q.estado) ? q.estado : '',
   };
 }
 
@@ -32,6 +33,7 @@ function where(f) {
   if (f.desde) { cond.push('l.production_date >= ?'); args.push(f.desde); }
   if (f.hasta) { cond.push('l.production_date <= ?'); args.push(f.hasta); }
   // Orden de producción: basta con escribir parte, p. ej. «7781» encuentra «OP-7781».
+  if (f.estado) { cond.push('l.status = ?'); args.push(f.estado); }
   if (f.op) { cond.push('UPPER(l.production_order) LIKE ?'); args.push(`%${f.op}%`); }
   return { sql: cond.join(' AND '), args };
 }
@@ -63,7 +65,8 @@ async function calcular(db, filtros) {
     rechazados,
     en_revision: cuenta('en_revision'),
     en_proceso: cuenta('en_proceso'),
-    cumplimiento: pct(liberados, liberados + rechazados),
+    // En revisión cuenta como producto retenido: entra en el total y baja el cumplimiento hasta que se apruebe.
+    cumplimiento: pct(liberados, liberados + rechazados + cuenta('en_revision')),
     lecturas: lotes.reduce((a, l) => a + l.lecturas, 0),
     lecturas_fuera: lotes.reduce((a, l) => a + l.lecturas_fuera, 0),
   };
@@ -82,14 +85,15 @@ async function calcular(db, filtros) {
   // Cumplimiento por producto.
   const prods = new Map();
   for (const l of lotes) {
-    if (!prods.has(l.product_id)) prods.set(l.product_id, { codigo: l.product_code, nombre: l.product_name, molde: l.molde, lotes: 0, liberados: 0, rechazados: 0 });
+    if (!prods.has(l.product_id)) prods.set(l.product_id, { codigo: l.product_code, nombre: l.product_name, molde: l.molde, lotes: 0, liberados: 0, rechazados: 0, en_revision: 0 });
     const p = prods.get(l.product_id);
     p.lotes++;
     if (l.status === 'liberado') p.liberados++;
     if (l.status === 'rechazado') p.rechazados++;
+    if (l.status === 'en_revision') p.en_revision++;
   }
   const porProducto = [...prods.values()]
-    .map((p) => ({ ...p, decididos: p.liberados + p.rechazados, cumplimiento: pct(p.liberados, p.liberados + p.rechazados) }))
+    .map((p) => { const d = p.liberados + p.rechazados + p.en_revision; return { ...p, decididos: d, cumplimiento: pct(p.liberados, d) }; })
     .sort((a, b) => (a.codigo < b.codigo ? -1 : 1));
 
   // Lecturas fuera de LIC–LSC.
@@ -127,13 +131,15 @@ async function calcular(db, filtros) {
   return { filtros: f, resumen, porSemana, porProducto, porPunto, porCaracteristica, pruebas, fuera, lotes };
 }
 
+const ESTADO_TXT = { liberado: 'Aprobado', rechazado: 'No aprobado', en_revision: 'En revisión', en_proceso: 'En proceso' };
+
 function csvLotes(lotes) {
   const esc = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const head = ['lote', 'orden_produccion', 'fecha_produccion', 'producto', 'nombre', 'molde', 'lecturas', 'lecturas_fuera', 'estado', 'certificado'];
-  const rows = lotes.map((l) => [l.lot_number, l.production_order, l.production_date, l.product_code, l.product_name, l.molde, l.lecturas, l.lecturas_fuera, l.status, l.certificate_number]);
+  const rows = lotes.map((l) => [l.lot_number, l.production_order, l.production_date, l.product_code, l.product_name, l.molde, l.lecturas, l.lecturas_fuera, ESTADO_TXT[l.status] || l.status, l.certificate_number]);
   // BOM para que Excel abra bien las tildes; separador ; por configuración regional de Colombia.
   return '﻿' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n') + '\r\n';
 }
